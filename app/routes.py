@@ -4,9 +4,11 @@ from pathlib import Path
 from urllib.parse import urlparse
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
 from flask_login import login_user, logout_user, login_required, current_user
+from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
+from flask_mail import Message
 from werkzeug.utils import secure_filename
 from PIL import Image
-from .extensions import db
+from .extensions import db, mail, limiter
 from .models import User, Category, Listing, ListingImage, Favorite, Order, CartItem
 
 main = Blueprint("main", __name__)
@@ -167,7 +169,29 @@ def update_order_status(order_id):
     flash("Order status updated.", "success")
     return redirect(url_for("main.my_sales"))
 
+def verification_serializer():
+    """Create a signed serializer using the app's stable SECRET_KEY."""
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="tup-email-verification")
+
+
+def send_verification_email(user):
+    token = verification_serializer().dumps({"user_id": user.id})
+    verify_url = url_for("main.verify_email", token=token, _external=True)
+    message = Message(
+        subject="Verify your Sari-Sari Tech account",
+        recipients=[user.email],
+        body=(
+            f"Hello {user.full_name},\n\n"
+            "Please verify your TUP student email by opening this link:\n"
+            f"{verify_url}\n\n"
+            "This link expires in 24 hours. If you did not create this account, you can ignore this email."
+        ),
+    )
+    mail.send(message)
+
+
 @main.route("/register", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("main.home"))
@@ -176,27 +200,81 @@ def register():
         username = request.form.get("username", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
         program = request.form.get("program", "").strip()
         year_level = request.form.get("year_level", "").strip()
-        if not all([full_name, username, email, password]):
+
+        if not all([full_name, username, email, password, confirm_password]):
             flash("Please complete all required fields.", "error")
+        elif email.count("@") != 1 or not email.endswith("@tup.edu.ph") or not email.split("@", 1)[0]:
+            flash("Please use your TUP email (@tup.edu.ph).", "error")
         elif len(password) < 8:
             flash("Password must be at least 8 characters.", "error")
-        elif User.query.filter(db.or_(User.username == username, User.email == email)).first():
-            flash("That username or email is already registered.", "error")
+        elif password != confirm_password:
+            flash("The password confirmation does not match.", "error")
+        elif User.query.filter_by(email=email).first():
+            flash("That email address is already registered.", "error")
+        elif User.query.filter_by(username=username).first():
+            flash("That username is already taken.", "error")
         else:
-            user = User(full_name=full_name, username=username, email=email,
-                        program=program, year_level=year_level,
-                        eligibility_status="pending")
+            user = User(
+                full_name=full_name, username=username, email=email,
+                program=program, year_level=year_level,
+                eligibility_status="pending", is_verified=False
+            )
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
-            flash("Account created! You can now log in.", "success")
+            try:
+                send_verification_email(user)
+                flash("Account created! Check your TUP inbox for the verification link. It expires in 24 hours.", "success")
+            except Exception:
+                current_app.logger.exception("Could not send the verification email")
+                flash("Your account was created, but the email could not be sent. Use Resend verification email below.", "error")
             return redirect(url_for("main.login"))
     return render_template("auth.html", mode="register")
 
 
+@main.route("/verify/<token>")
+def verify_email(token):
+    try:
+        data = verification_serializer().loads(token, max_age=24 * 60 * 60)
+        user = db.session.get(User, data.get("user_id"))
+    except SignatureExpired:
+        flash("This verification link has expired. Please request a new one.", "error")
+        return redirect(url_for("main.login"))
+    except (BadSignature, TypeError, AttributeError):
+        flash("This verification link is invalid. Please request a new one.", "error")
+        return redirect(url_for("main.login"))
+
+    if not user:
+        flash("This verification link is invalid. Please register again or contact support.", "error")
+    elif user.is_verified:
+        flash("Your email is already verified. You can log in.", "success")
+    else:
+        user.is_verified = True
+        db.session.commit()
+        flash("Your TUP email has been verified. You can now log in.", "success")
+    return redirect(url_for("main.login"))
+
+
+@main.route("/resend-verification", methods=["POST"])
+@limiter.limit("5 per minute")
+def resend_verification():
+    email = request.form.get("email", "").strip().lower()
+    if email.endswith("@tup.edu.ph"):
+        user = User.query.filter_by(email=email).first()
+        if user and not user.is_verified:
+            try:
+                send_verification_email(user)
+            except Exception:
+                current_app.logger.exception("Could not resend the verification email")
+    flash("If an unverified account exists for that TUP email, a new verification link has been sent.", "info")
+    return redirect(url_for("main.login"))
+
+
 @main.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("main.home"))
@@ -204,11 +282,15 @@ def login():
         identity = request.form.get("identity", "").strip()
         password = request.form.get("password", "")
         user = User.query.filter(db.or_(User.username == identity, User.email == identity.lower())).first()
-        if user and user.check_password(password) and user.account_status == "active":
-            session.clear()
-            login_user(user, remember=False, fresh=True)
-            flash("Welcome back!", "success")
-            return redirect(request.args.get("next") or url_for("main.home"))
+        if user and user.check_password(password):
+            if not user.is_verified:
+                flash("Please verify your TUP email before logging in. Check your inbox or resend the verification email below.", "error")
+                return redirect(url_for("main.login"))
+            if user.account_status == "active":
+                session.clear()
+                login_user(user, remember=False, fresh=True)
+                flash("Welcome back!", "success")
+                return redirect(request.args.get("next") or url_for("main.home"))
         flash("Invalid login details or inactive account.", "error")
     return render_template("auth.html", mode="login")
 

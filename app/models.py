@@ -17,6 +17,8 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(20), default="student", nullable=False)
     eligibility_status = db.Column(db.String(20), default="pending", nullable=False)
     account_status = db.Column(db.String(20), default="active", nullable=False)
+    # New registrations must verify their TUP email before logging in.
+    is_verified = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     listings = db.relationship("Listing", backref="seller", lazy=True)
