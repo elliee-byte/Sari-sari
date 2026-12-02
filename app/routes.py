@@ -195,44 +195,95 @@ def send_verification_email(user):
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("main.home"))
+
+    # Keep valid entries when validation fails; never keep passwords.
+    values = {
+        "full_name": "",
+        "username": "",
+        "email": "",
+        "program": "",
+        "year_level": "",
+    }
+    errors = {}
+
     if request.method == "POST":
-        full_name = request.form.get("full_name", "").strip()
-        username = request.form.get("username", "").strip()
-        email = request.form.get("email", "").strip().lower()
+        values = {
+            "full_name": request.form.get("full_name", "").strip(),
+            "username": request.form.get("username", "").strip(),
+            "email": request.form.get("email", "").strip().lower(),
+            "program": request.form.get("program", "").strip(),
+            "year_level": request.form.get("year_level", "").strip(),
+        }
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
-        program = request.form.get("program", "").strip()
-        year_level = request.form.get("year_level", "").strip()
 
-        if not all([full_name, username, email, password, confirm_password]):
-            flash("Please complete all required fields.", "error")
-        elif email.count("@") != 1 or not email.endswith("@tup.edu.ph") or not email.split("@", 1)[0]:
-            flash("Please use your TUP email (@tup.edu.ph).", "error")
-        elif len(password) < 8:
-            flash("Password must be at least 8 characters.", "error")
-        elif password != confirm_password:
-            flash("The password confirmation does not match.", "error")
+        # Validate each field independently.
+        if not values["full_name"]:
+            errors["full_name"] = "Please enter your full name."
+        elif len(values["full_name"]) > 120:
+            errors["full_name"] = "Your full name must be 120 characters or fewer."
+
+        if not values["username"]:
+            errors["username"] = "Please choose a username."
+        elif len(values["username"]) > 40:
+            errors["username"] = "Your username must be 40 characters or fewer."
+        elif User.query.filter_by(username=values["username"]).first():
+            errors["username"] = "That username is already taken."
+
+        email = values["email"]
+        if not email:
+            errors["email"] = "Please enter your email address."
+        elif len(email) > 120 or email.count("@") != 1 or not email.endswith("@tup.edu.ph") or not email.split("@", 1)[0]:
+            errors["email"] = "Please use your TUP email (@tup.edu.ph)."
         elif User.query.filter_by(email=email).first():
-            flash("That email address is already registered.", "error")
-        elif User.query.filter_by(username=username).first():
-            flash("That username is already taken.", "error")
-        else:
-            user = User(
-                full_name=full_name, username=username, email=email,
-                program=program, year_level=year_level,
-                eligibility_status="pending", is_verified=False
-            )
-            user.set_password(password)
-            db.session.add(user)
-            db.session.commit()
-            try:
-                send_verification_email(user)
-                flash("Account created! Check your TUP inbox for the verification link. It expires in 24 hours.", "success")
-            except Exception:
-                current_app.logger.exception("Could not send the verification email")
-                flash("Your account was created, but the email could not be sent. Use Resend verification email below.", "error")
-            return redirect(url_for("main.login"))
-    return render_template("auth.html", mode="register")
+            errors["email"] = "That email address is already registered."
+
+        if len(values["program"]) > 100:
+            errors["program"] = "Program / department must be 100 characters or fewer."
+
+        if len(values["year_level"]) > 30:
+            errors["year_level"] = "Please choose a valid year level."
+
+        if not password:
+            errors["password"] = "Please enter a password. You will need to retype it."
+        elif len(password) < 8:
+            errors["password"] = "Password must be at least 8 characters. Please retype it."
+
+        if not confirm_password:
+            errors["confirm_password"] = "Please confirm your password. You will need to retype it."
+        elif password != confirm_password:
+            errors["confirm_password"] = "Passwords do not match. Please retype both password fields."
+
+        # Clear only fields that failed validation.
+        for field in errors:
+            if field in values:
+                values[field] = ""
+
+        if errors:
+            return render_template("auth.html", mode="register", values=values, errors=errors)
+
+        user = User(
+            full_name=values["full_name"],
+            username=values["username"],
+            email=values["email"],
+            program=values["program"],
+            year_level=values["year_level"],
+            eligibility_status="pending",
+            is_verified=False
+        )
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+
+        try:
+            send_verification_email(user)
+            flash("Account created! Check your TUP inbox for the verification link. It expires in 24 hours.", "success")
+        except Exception:
+            current_app.logger.exception("Could not send the verification email")
+            flash("Your account was created, but the email could not be sent. Use Resend verification email below.", "error")
+        return redirect(url_for("main.login"))
+
+    return render_template("auth.html", mode="register", values=values, errors=errors)
 
 
 @main.route("/verify/<token>")
