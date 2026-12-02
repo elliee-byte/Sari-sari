@@ -26,7 +26,7 @@
     <section class="profile-form-card">
       <h2>Edit profile information</h2>
       <p class="muted small">Your username and email address cannot be changed here.</p>
-      <form method="post" enctype="multipart/form-data" class="listing-form profile-form">
+      <form method="post" enctype="multipart/form-data" class="listing-form profile-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label>Profile photo
           <input type="file" name="profile_photo" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
           <small class="muted">JPG, PNG, or WEBP. Choose a clear square photo if possible.</small>
