@@ -10,7 +10,7 @@
     <div class="price-row"><strong>₱{{ '%.2f'|format(listing.price) }}</strong>{% if listing.negotiable %}<span>Negotiable</span>{% endif %}</div>
     <div class="product-meta"><span>{{ listing.condition }}</span><span>@{{ listing.seller.username }}</span></div>
     {% if current_user.is_authenticated and current_user.id != listing.seller_id and listing.status == 'Available' %}
-    <form method="post" action="{{ url_for('main.add_to_bag', listing_id=listing.id) }}" class="card-bag-form">
+    <form method="post" action="{{ url_for('main.add_to_bag', listing_id=listing.id) }}" class="card-bag-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="quantity" value="1"><button class="btn btn-bag full" type="submit"><span aria-hidden="true">▣</span> Add to Bag</button>
     </form>
     {% endif %}
