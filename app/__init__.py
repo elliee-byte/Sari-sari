@@ -1,4 +1,3 @@
-
 import os
 from pathlib import Path
 from sqlalchemy import inspect, text
@@ -50,14 +49,15 @@ def create_app():
     with app.app_context():
         db.create_all()
 
-        # Add profile fields to existing databases without deleting user accounts or listings.
+        # Add profile and verification fields to existing databases without deleting user data.
         user_columns = {column["name"] for column in inspect(db.engine).get_columns("user")}
-        profile_columns = {
+        existing_user_columns = {
             "bio": "TEXT",
             "facebook_url": "VARCHAR(500)",
             "profile_photo": "VARCHAR(255)",
+            "email_verified": "BOOLEAN NOT NULL DEFAULT 0",
         }
-        for column_name, column_type in profile_columns.items():
+        for column_name, column_type in existing_user_columns.items():
             if column_name not in user_columns:
                 db.session.execute(text(f"ALTER TABLE user ADD COLUMN {column_name} {column_type}"))
         db.session.commit()
