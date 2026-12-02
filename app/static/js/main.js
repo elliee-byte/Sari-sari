@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const picker = document.getElementById('customAccent');
   const choices = document.querySelectorAll('[data-theme-choice]');
   const applyTheme = (theme) => {
-    root.dataset.theme = theme;
+    document.body.dataset.theme = theme;
     localStorage.setItem('sari-theme', theme);
     choices.forEach(button => button.classList.toggle('active', button.dataset.themeChoice === theme));
   };
