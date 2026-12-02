@@ -30,3 +30,8 @@ body{background:#fff8f8;color:#32131c;font-family:"Arial Narrow","Roboto Condens
 .category-shortcut:hover .category-shortcut-icon{background:#f1d5da;transform:translateY(-3px)}
 .category-shortcut-name{font-size:11px;line-height:1.2;font-weight:800;max-width:92px;color:#5b1829}
 @media(max-width:700px){.category-shortcut-strip{margin:12px -12px 20px;padding:0 12px 13px}.category-shortcut-list{justify-content:flex-start;gap:12px}.category-shortcut{width:76px;flex-basis:76px}.category-shortcut-icon{width:56px;height:56px;font-size:25px}.category-shortcut-name{font-size:10px;max-width:76px}}
+
+
+/* Category icon tiles use rounded squares, not circles. */
+.category-shortcut-icon{border-radius:14px}
+@media(max-width:700px){.category-shortcut-icon{border-radius:12px}}
