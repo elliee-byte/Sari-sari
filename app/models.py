@@ -95,3 +95,15 @@ class Order(db.Model):
         foreign_keys=[listing_id],
         backref=db.backref("orders", lazy=True)
     )
+
+
+class CartItem(db.Model):
+    """A saved shopping-bag item; stock is not reduced until checkout."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    listing_id = db.Column(db.Integer, db.ForeignKey("listing.id"), nullable=False, index=True)
+    quantity = db.Column(db.Integer, nullable=False, default=1)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    user = db.relationship("User", backref=db.backref("cart_items", cascade="all, delete-orphan", lazy=True))
+    listing = db.relationship("Listing")
+    __table_args__ = (db.UniqueConstraint("user_id", "listing_id", name="unique_user_cart_listing"),)

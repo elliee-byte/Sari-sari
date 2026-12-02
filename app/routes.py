@@ -7,7 +7,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
 from PIL import Image
 from .extensions import db
-from .models import User, Category, Listing, ListingImage, Favorite, Order
+from .models import User, Category, Listing, ListingImage, Favorite, Order, CartItem
 
 main = Blueprint("main", __name__)
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
@@ -375,3 +375,96 @@ def toggle_favorite(listing_id):
 def favorites():
     saved = [f.listing for f in current_user.favorites if f.listing.status != "Sold"]
     return render_template("favorites.html", listings=saved)
+
+
+@main.route("/bag")
+@login_required
+def shopping_bag():
+    items = CartItem.query.filter_by(user_id=current_user.id).order_by(CartItem.created_at.desc()).all()
+    total = sum(item.listing.price * item.quantity for item in items if item.listing and item.listing.status == "Available")
+    return render_template("shopping_bag.html", items=items, total=total)
+
+@main.route("/listing/<int:listing_id>/bag", methods=["POST"])
+@login_required
+def add_to_bag(listing_id):
+    listing = db.get_or_404(Listing, listing_id)
+    quantity = request.form.get("quantity", 1, type=int)
+    if listing.seller_id == current_user.id:
+        flash("You cannot add your own listing to your bag.", "error")
+    elif listing.status != "Available" or listing.moderation_status != "normal" or listing.quantity < 1:
+        flash("This product is no longer available.", "error")
+    elif quantity is None or quantity < 1 or quantity > listing.quantity:
+        flash("Please choose a quantity within the available stock.", "error")
+    else:
+        item = CartItem.query.filter_by(user_id=current_user.id, listing_id=listing.id).first()
+        if item:
+            if item.quantity + quantity > listing.quantity:
+                flash("Your bag quantity would exceed the available stock.", "error")
+                return redirect(url_for("main.listing_detail", listing_id=listing.id))
+            item.quantity += quantity
+        else:
+            db.session.add(CartItem(user_id=current_user.id, listing_id=listing.id, quantity=quantity))
+        db.session.commit()
+        flash("Added to your bag. Stock will only change when you place the order.", "success")
+    return redirect(url_for("main.shopping_bag"))
+
+@main.route("/bag/item/<int:item_id>/update", methods=["POST"])
+@login_required
+def update_bag_item(item_id):
+    item = CartItem.query.filter_by(id=item_id, user_id=current_user.id).first_or_404()
+    quantity = request.form.get("quantity", type=int)
+    if quantity is None or quantity < 1 or quantity > item.listing.quantity:
+        flash("Choose a quantity within the available stock.", "error")
+    else:
+        item.quantity = quantity
+        db.session.commit()
+        flash("Bag updated.", "success")
+    return redirect(url_for("main.shopping_bag"))
+
+@main.route("/bag/item/<int:item_id>/remove", methods=["POST"])
+@login_required
+def remove_bag_item(item_id):
+    item = CartItem.query.filter_by(id=item_id, user_id=current_user.id).first_or_404()
+    db.session.delete(item)
+    db.session.commit()
+    flash("Item removed from your bag.", "success")
+    return redirect(url_for("main.shopping_bag"))
+
+@main.route("/bag/checkout", methods=["POST"])
+@login_required
+def checkout_bag():
+    items = CartItem.query.filter_by(user_id=current_user.id).order_by(CartItem.id).all()
+    if not items:
+        flash("Your bag is empty.", "error")
+        return redirect(url_for("main.shopping_bag"))
+    try:
+        for item in items:
+            listing = db.session.execute(
+                update(Listing).where(
+                    Listing.id == item.listing_id,
+                    Listing.seller_id != current_user.id,
+                    Listing.status == "Available",
+                    Listing.moderation_status == "normal",
+                    Listing.quantity >= item.quantity
+                ).values(
+                    quantity=Listing.quantity - item.quantity,
+                    status=case((Listing.quantity == item.quantity, "Sold"), else_=Listing.status)
+                )
+            )
+            if listing.rowcount != 1:
+                raise ValueError("One or more items no longer have enough stock. Your bag was not checked out.")
+            db.session.add(Order(
+                buyer_id=current_user.id,
+                listing_id=item.listing_id,
+                quantity=item.quantity,
+                unit_price=item.listing.price,
+                status="Pending"
+            ))
+        CartItem.query.filter_by(user_id=current_user.id).delete()
+        db.session.commit()
+        flash("Your orders have been placed successfully.", "success")
+        return redirect(url_for("main.my_orders"))
+    except ValueError as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+        return redirect(url_for("main.shopping_bag"))
