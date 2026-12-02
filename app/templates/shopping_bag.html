@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Shopping Bag | Sari-Sari Tech{% endblock %}
+{% block content %}
+<div class="page-intro"><span class="eyebrow">YOUR SAVED PICKS</span><h1>My Shopping Bag</h1><p>Review your items before placing your orders. Adding items here does not reserve or reduce stock.</p></div>
+{% if items %}
+<div class="bag-layout">
+  <section class="bag-items">
+    {% for item in items %}
+    <article class="bag-item">
+      <a class="bag-item-image" href="{{ url_for('main.listing_detail', listing_id=item.listing.id) }}">
+        {% if item.listing.images %}<img src="{{ url_for('uploaded_file', filename=item.listing.images[0].filename) }}" alt="{{ item.listing.title }}">{% else %}<span>{{ item.listing.category.name[:1] }}</span>{% endif %}
+      </a>
+      <div class="bag-item-info">
+        <small>{{ item.listing.category.name }}</small><a href="{{ url_for('main.listing_detail', listing_id=item.listing.id) }}"><b>{{ item.listing.title }}</b></a>
+        <span class="bag-item-seller">Sold by {{ item.listing.seller.full_name }}</span>
+        <strong>₱{{ '%.2f'|format(item.listing.price) }}</strong>
+        {% if item.listing.status != 'Available' or item.listing.quantity < item.quantity %}<span class="bag-warning">Stock changed. Update or remove this item before checkout.</span>{% endif %}
+      </div>
+      <div class="bag-item-actions">
+        <form method="post" action="{{ url_for('main.update_bag_item', item_id=item.id) }}"><label>Qty <input type="number" name="quantity" min="1" max="{{ item.listing.quantity }}" value="{{ item.quantity }}" required></label><button class="btn btn-outline btn-small">Update</button></form>
+        <form method="post" action="{{ url_for('main.remove_bag_item', item_id=item.id) }}"><button class="text-link remove-bag" type="submit">Remove</button></form>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  <aside class="bag-summary"><h2>Order summary</h2><div><span>Subtotal</span><strong>₱{{ '%.2f'|format(total) }}</strong></div><p>Stock is checked again when you place your orders. Payment and meet-up arrangements are made with each seller.</p><form method="post" action="{{ url_for('main.checkout_bag') }}"><button class="btn btn-primary full" type="submit">Place Orders</button></form><a class="text-link" href="{{ url_for('main.marketplace') }}">Continue browsing</a></aside>
+</div>
+{% else %}
+<div class="empty-state bag-empty"><div>▣</div><h3>Your bag is waiting for something lovely</h3><p>Add products from the marketplace and they will appear here.</p><a class="btn btn-primary" href="{{ url_for('main.marketplace') }}">Browse marketplace</a></div>
+{% endif %}
+{% endblock %}
