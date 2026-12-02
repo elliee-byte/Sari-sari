@@ -5,8 +5,6 @@ body{background:#fff8f8;color:#32131c;font-family:"Arial Narrow","Roboto Condens
 .brand-mark{background:#850b2b;border-radius:50%}.brand,.brand b{color:#850b2b}
 .header-search{background:#fff;border:1px solid #d9c6ca;border-radius:4px}.header-search button{border-radius:3px;background:#850b2b}
 .nav-sell,.btn-primary{background:#850b2b;border-radius:30px}
-.theme-bar{background:#f8e9eb;border:0;border-bottom:1px solid #efd6db;padding:9px max(5vw,24px);display:flex;align-items:center;justify-content:center;gap:16px;color:#850b2b;font-size:12px}
-.theme-options{display:flex;gap:7px;flex-wrap:wrap}.theme-choice{border:1px solid #cda6af;background:#fff8f8;color:#850b2b;border-radius:18px;padding:6px 12px;font:inherit;font-weight:700}.theme-choice.active{background:#850b2b;color:white;border-color:#850b2b}
 .page-shell{max-width:1320px}
 .hero{margin:0 calc((min(1320px,100vw - 56px) - 100vw)/2);padding:55px max(7.7vw,38px);min-height:470px;background:#850b2b;color:white;border-radius:0;display:grid;grid-template-columns:1.15fr .85fr;align-items:center;overflow:hidden}
 .hero .eyebrow{color:#f5cbd2;letter-spacing:5px}.hero h1{font-family:"Arial Narrow",Impact,sans-serif;font-size:clamp(42px,5.2vw,68px);line-height:1.02;letter-spacing:-1.8px;margin:24px 0 18px;color:#fff}.hero h1 em{font-style:normal;color:#f5cbd2}.hero p{font-size:18px;line-height:1.55;color:#f8e7ea}
@@ -19,7 +17,7 @@ body{background:#fff8f8;color:#32131c;font-family:"Arial Narrow","Roboto Condens
 .footer{background:#850b2b;color:#fff;margin:0;padding:32px max(7.7vw,38px)}.footer p,.footer span{color:#f5cbd2}.footer a{color:#fff}
 .product-card{border-radius:0;border:1px solid #f0d9dd}.product-image{background:#f8e9eb}
 @media(max-width:850px){.hero{grid-template-columns:1fr;padding:45px 7%;margin-left:-28px;margin-right:-28px}.hero-art{height:280px}.category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:600px){.theme-bar{align-items:flex-start;flex-direction:column;padding:10px 16px}.hero{margin-left:-16px;margin-right:-16px;padding:38px 24px;min-height:0;grid-template-columns:1fr}.hero h1{font-size:43px}.hero-art{height:220px}.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.category-art{height:135px}.category-art-fallback{font-size:55px}.how-it-works{padding:32px 20px}.how-heading{align-items:flex-start;flex-direction:column}.how-steps{grid-template-columns:1fr;gap:18px}.how-step{flex-direction:row;text-align:left}.step-arrow{display:none}.footer{padding:28px 20px}}
+@media(max-width:600px){.hero{margin-left:-16px;margin-right:-16px;padding:38px 24px;min-height:0;grid-template-columns:1fr}.hero h1{font-size:43px}.hero-art{height:220px}.category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.category-art{height:135px}.category-art-fallback{font-size:55px}.how-it-works{padding:32px 20px}.how-heading{align-items:flex-start;flex-direction:column}.how-steps{grid-template-columns:1fr;gap:18px}.how-step{flex-direction:row;text-align:left}.step-arrow{display:none}.footer{padding:28px 20px}}
 
 
 /* Compact category shortcuts: directly below header/theme controls, before the hero. */
@@ -35,3 +33,12 @@ body{background:#fff8f8;color:#32131c;font-family:"Arial Narrow","Roboto Condens
 /* Category icon tiles use rounded squares, not circles. */
 .category-shortcut-icon{border-radius:14px}
 @media(max-width:700px){.category-shortcut-icon{border-radius:12px}}
+
+/* Requested category selector: rounded-square image tiles with concise labels. */
+.category-shortcut-strip{margin:16px 0 22px;padding:0 0 14px;border-bottom:1px solid #efd9dd;overflow-x:auto}
+.category-shortcut-list{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;min-width:max-content}
+.category-shortcut{width:88px;flex:0 0 88px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
+.category-shortcut-icon{width:68px;height:68px;border-radius:14px!important;background:#f8e9eb;display:grid;place-items:center;font-size:30px;color:#850b2b;overflow:hidden}
+.category-shortcut-name{font-size:11px;font-weight:800;line-height:1.2;color:#5b1829;max-width:88px}
+.category-shortcut:hover .category-shortcut-icon{background:#f1d5da;transform:translateY(-2px)}
+@media(max-width:700px){.category-shortcut-strip{margin:12px -12px 18px;padding:0 12px 12px}.category-shortcut-list{justify-content:flex-start;gap:12px}.category-shortcut{width:76px;flex-basis:76px}.category-shortcut-icon{width:58px;height:58px;border-radius:12px!important;font-size:25px}.category-shortcut-name{font-size:10px;max-width:76px}}
