@@ -39,3 +39,35 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+
+/* Appearance selector: stored locally on this browser. */
+document.addEventListener('DOMContentLoaded', () => {
+  const root = document.documentElement;
+  const picker = document.getElementById('customAccent');
+  const choices = document.querySelectorAll('[data-theme-choice]');
+  const applyTheme = (theme) => {
+    root.dataset.theme = theme;
+    localStorage.setItem('sari-theme', theme);
+    choices.forEach(button => button.classList.toggle('active', button.dataset.themeChoice === theme));
+  };
+  const savedTheme = localStorage.getItem('sari-theme') || 'default';
+  applyTheme(savedTheme);
+  choices.forEach(button => button.addEventListener('click', () => applyTheme(button.dataset.themeChoice)));
+  if (picker) {
+    const savedColor = localStorage.getItem('sari-custom-accent');
+    if (savedColor) picker.value = savedColor;
+    root.style.setProperty('--red', picker.value);
+    picker.addEventListener('input', () => {
+      root.style.setProperty('--red', picker.value);
+      root.style.setProperty('--red-dark', picker.value);
+      localStorage.setItem('sari-custom-accent', picker.value);
+      applyTheme('custom');
+    });
+  }
+  const customColor = localStorage.getItem('sari-custom-accent');
+  if (customColor) {
+    root.style.setProperty('--red', customColor);
+    root.style.setProperty('--red-dark', customColor);
+  }
+});
