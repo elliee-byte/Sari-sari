@@ -206,7 +206,7 @@ def register():
 
         if not all([full_name, username, email, password, confirm_password]):
             flash("Please complete all required fields.", "error")
-        elif not email.endswith("@tup.edu.ph"):
+        elif email.count("@") != 1 or not email.endswith("@tup.edu.ph") or not email.split("@", 1)[0]:
             flash("Please use your TUP email (@tup.edu.ph).", "error")
         elif len(password) < 8:
             flash("Password must be at least 8 characters.", "error")
