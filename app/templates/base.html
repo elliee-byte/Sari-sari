@@ -45,14 +45,6 @@
   </nav>
 </header>
 
-<div class="theme-bar" aria-label="Appearance settings">
-  <span>Appearance</span><div class="theme-options">
-    <button type="button" data-theme-choice="default" class="theme-choice">Burgundy &amp; blush</button>
-    <button type="button" data-theme-choice="dark" class="theme-choice">Dark</button>
-    <button type="button" data-theme-choice="beige" class="theme-choice">Beige</button>
-    <button type="button" data-theme-choice="contrast" class="theme-choice">High contrast</button>
-  </div><label class="custom-color">Custom <input type="color" id="customAccent" aria-label="Choose custom accent color" value="#8b102b"></label>
-</div>
 <main class="page-shell">
   {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
   {% block content %}{% endblock %}
