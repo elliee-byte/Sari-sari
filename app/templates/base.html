@@ -9,7 +9,7 @@
 <body>
 <header class="site-header">
   <a class="brand" href="{{ url_for('main.home') }}"><span class="brand-mark">S</span><span>Sari-Sari <b>Tech</b><small>Student Marketplace</small></span></a>
-  <form class="header-search" action="{{ url_for('main.marketplace') }}"><input name="q" placeholder="Search products..." value="{{ request.args.get('q','') }}"><button aria-label="Search">⌕</button></form>
+  <form class="header-search" action="{{ url_for('main.marketplace') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input name="q" placeholder="Search products..." value="{{ request.args.get('q','') }}"><button aria-label="Search">⌕</button></form>
   <button class="menu-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')" aria-label="Toggle menu">☰</button>
   <nav class="nav-links">
     <a href="{{ url_for('main.home') }}">Home</a>
