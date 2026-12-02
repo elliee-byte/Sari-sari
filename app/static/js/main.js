@@ -12,3 +12,30 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+
+  // Account menu: toggle on click and close on outside click or Escape.
+  const accountDropdown = document.getElementById('accountDropdown');
+  if (accountDropdown) {
+    const trigger = accountDropdown.querySelector('.account-trigger');
+    const menu = accountDropdown.querySelector('.account-menu');
+    const closeAccountMenu = () => {
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const willOpen = menu.hidden;
+      menu.hidden = !willOpen;
+      trigger.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('click', (event) => {
+      if (!accountDropdown.contains(event.target)) closeAccountMenu();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        closeAccountMenu();
+        trigger.focus();
+      }
+    });
+  }
