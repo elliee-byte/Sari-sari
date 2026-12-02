@@ -2,40 +2,18 @@ import os, uuid
 from sqlalchemy import update, case
 from pathlib import Path
 from urllib.parse import urlparse
-from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
 from PIL import Image
 from .extensions import db
 from .models import User, Category, Listing, ListingImage, Favorite, Order
-from .email_service import send_verification_email
 
 main = Blueprint("main", __name__)
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 CONDITIONS = ["Brand New", "Like New", "Gently Used", "Used", "Heavily Used"]
 STATUSES = ["Available", "Reserved", "Sold"]
 CATEGORIES = ["TUP Uniforms","PATHFIT Uniforms", "NSTP Uniforms", "Secondhand Wearables", "Food", "ACSO Merchandise", "Handcrafted Items", "School Supplies", "Electronics and Gadgets", "Books and Learning Materials", "Accessories", "Others"]
-
-
-def verification_serializer():
-    return URLSafeTimedSerializer(
-        current_app.config["SECRET_KEY"],
-        salt=current_app.config.get("EMAIL_VERIFICATION_SALT", "sari-sari-email-verification"),
-    )
-
-
-def create_verification_token(user):
-    return verification_serializer().dumps({"user_id": user.id, "email": user.email})
-
-
-def send_user_verification(user):
-    token = create_verification_token(user)
-    verification_url = url_for("main.verify_email", token=token, _external=True)
-    public_base_url = current_app.config.get("PUBLIC_BASE_URL")
-    if public_base_url:
-        verification_url = public_base_url.rstrip("/") + url_for("main.verify_email", token=token)
-    send_verification_email(user.email, user.full_name, verification_url)
 
 
 def seed_categories():
@@ -209,55 +187,13 @@ def register():
         else:
             user = User(full_name=full_name, username=username, email=email,
                         program=program, year_level=year_level,
-                        email_verified=False, eligibility_status="pending")
+                        eligibility_status="pending")
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
-            try:
-                send_user_verification(user)
-                flash("Account created! Check your inbox for a verification link. It expires in 30 minutes.", "success")
-            except Exception:
-                current_app.logger.exception("Could not send the verification email.")
-                flash("Your account was created, but the verification email could not be sent. Use the resend option below after checking the email settings.", "error")
+            flash("Account created! You can now log in.", "success")
             return redirect(url_for("main.login"))
     return render_template("auth.html", mode="register")
-
-
-@main.route("/verify-email/<token>")
-def verify_email(token):
-    try:
-        data = verification_serializer().loads(token, max_age=1800)
-    except SignatureExpired:
-        flash("That verification link has expired. Request a new one below.", "error")
-        return redirect(url_for("main.login"))
-    except BadSignature:
-        flash("That verification link is invalid. Request a new one below.", "error")
-        return redirect(url_for("main.login"))
-
-    user = db.session.get(User, data.get("user_id"))
-    if not user or user.email != data.get("email"):
-        flash("That verification link is invalid.", "error")
-    elif user.email_verified:
-        flash("Your email address is already verified. You can log in.", "success")
-    else:
-        user.email_verified = True
-        db.session.commit()
-        flash("Email verified successfully! You can now log in.", "success")
-    return redirect(url_for("main.login"))
-
-
-@main.route("/resend-verification", methods=["POST"])
-def resend_verification():
-    email = request.form.get("email", "").strip().lower()
-    user = User.query.filter_by(email=email).first() if email else None
-    # Use the same response whether the address exists or not to reduce account enumeration.
-    if user and not user.email_verified and user.account_status == "active":
-        try:
-            send_user_verification(user)
-        except Exception:
-            current_app.logger.exception("Could not resend the verification email.")
-    flash("If that account exists and needs verification, a new email will be sent shortly.", "success")
-    return redirect(url_for("main.login"))
 
 
 @main.route("/login", methods=["GET", "POST"])
@@ -269,9 +205,6 @@ def login():
         password = request.form.get("password", "")
         user = User.query.filter(db.or_(User.username == identity, User.email == identity.lower())).first()
         if user and user.check_password(password) and user.account_status == "active":
-            if not user.email_verified:
-                flash("Please verify your email before logging in. You can request another verification link below.", "error")
-                return redirect(url_for("main.login"))
             session.clear()
             login_user(user, remember=False, fresh=True)
             flash("Welcome back!", "success")

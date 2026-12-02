@@ -16,6 +16,3 @@ class Config:
     PERMANENT_SESSION_LIFETIME = 1800
     MAX_CONTENT_LENGTH = 8 * 1024 * 1024
 
-    # Email verification: keep API credentials in the hosting provider's environment settings.
-    EMAIL_VERIFICATION_SALT = os.getenv("EMAIL_VERIFICATION_SALT", "sari-sari-email-verification")
-    PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")

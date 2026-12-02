@@ -15,7 +15,6 @@ class User(UserMixin, db.Model):
     facebook_url = db.Column(db.String(500))
     profile_photo = db.Column(db.String(255))
     role = db.Column(db.String(20), default="student", nullable=False)
-    email_verified = db.Column(db.Boolean, default=False, nullable=False)
     eligibility_status = db.Column(db.String(20), default="pending", nullable=False)
     account_status = db.Column(db.String(20), default="active", nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
