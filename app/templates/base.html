@@ -11,10 +11,34 @@
   <form class="header-search" action="{{ url_for('main.marketplace') }}"><input name="q" placeholder="Search products..." value="{{ request.args.get('q','') }}"><button aria-label="Search">⌕</button></form>
   <button class="menu-toggle" onclick="document.querySelector('.nav-links').classList.toggle('open')" aria-label="Toggle menu">☰</button>
   <nav class="nav-links">
-    <a href="{{ url_for('main.home') }}">Home</a><a href="{{ url_for('main.marketplace') }}">Marketplace</a>
+    <a href="{{ url_for('main.home') }}">Home</a>
+    <a href="{{ url_for('main.marketplace') }}">Marketplace</a>
     {% if current_user.is_authenticated %}
-      <a href="{{ url_for('main.sell') }}" class="nav-sell">＋ Sell</a><a href="{{ url_for('main.my_listings') }}">My Listings</a><a href="{{ url_for('main.favorites') }}">Favorites</a><a href="{{ url_for('main.profile') }}">My Profile</a><a href="{{ url_for('main.my_orders') }}">My Orders</a><a href="{{ url_for('main.my_sales') }}">My Sales</a><a href="{{ url_for('main.logout') }}">Log out</a>
-    {% else %}<a href="{{ url_for('main.login') }}">Log in</a><a class="nav-sell" href="{{ url_for('main.register') }}">Join</a>{% endif %}
+      <a href="{{ url_for('main.sell') }}" class="nav-sell">＋ Sell</a>
+      <div class="account-dropdown" id="accountDropdown">
+        <button class="account-trigger" type="button" aria-expanded="false" aria-controls="accountMenu">
+          <span class="account-avatar">{{ (current_user.full_name or current_user.username)[0]|upper }}</span>
+          <span class="account-trigger-name">{{ current_user.full_name or current_user.username }}</span>
+          <span class="account-chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="account-menu" id="accountMenu" hidden>
+          <div class="account-menu-heading">
+            <strong>{{ current_user.full_name or current_user.username }}</strong>
+            <small>@{{ current_user.username }}</small>
+          </div>
+          <a href="{{ url_for('main.profile') }}"><span class="menu-icon">♙</span>Profile</a>
+          <a href="{{ url_for('main.my_listings') }}"><span class="menu-icon">▤</span>Listing</a>
+          <a href="{{ url_for('main.my_orders') }}"><span class="menu-icon">▣</span>Orders</a>
+          <a href="{{ url_for('main.favorites') }}"><span class="menu-icon">♡</span>Favorites</a>
+          <a href="{{ url_for('main.marketplace') }}"><span class="menu-icon">☰</span>Menu</a>
+          <div class="account-menu-divider"></div>
+          <a class="logout-link" href="{{ url_for('main.logout') }}"><span class="menu-icon">↪</span>Log out</a>
+        </div>
+      </div>
+    {% else %}
+      <a href="{{ url_for('main.login') }}">Log in</a>
+      <a class="nav-sell" href="{{ url_for('main.register') }}">Join</a>
+    {% endif %}
   </nav>
 </header>
 <main class="page-shell">
