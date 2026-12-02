@@ -2,7 +2,7 @@ import os, uuid
 from pathlib import Path
 from urllib.parse import urlparse
 from sqlalchemy import update, case
-from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
 from PIL import Image
@@ -203,7 +203,9 @@ def login():
         password = request.form.get("password", "")
         user = User.query.filter(db.or_(User.username == identity, User.email == identity.lower())).first()
         if user and user.check_password(password) and user.account_status == "active":
-            login_user(user, remember=bool(request.form.get("remember")))
+            # Start a fresh, device-local session. Never persist login with a remember cookie.
+            session.clear()
+            login_user(user, remember=False, fresh=True)
             flash("Welcome back!", "success")
             return redirect(request.args.get("next") or url_for("main.home"))
         flash("Invalid login details or inactive account.", "error")
@@ -213,6 +215,7 @@ def login():
 @login_required
 def logout():
     logout_user()
+    session.clear()
     flash("You have been logged out.", "success")
     return redirect(url_for("main.home"))
 

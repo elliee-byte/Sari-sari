@@ -9,4 +9,9 @@ class Config:
         "DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'sari_sari_tech.db'}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Session cookies are browser-session-only, inaccessible to JavaScript, and HTTPS-only on Render.
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = bool(os.getenv("RENDER"))
+    PERMANENT_SESSION_LIFETIME = 1800
     MAX_CONTENT_LENGTH = 8 * 1024 * 1024
