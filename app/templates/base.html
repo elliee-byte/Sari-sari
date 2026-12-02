@@ -15,7 +15,6 @@
     <a href="{{ url_for('main.home') }}">Home</a>
     <a href="{{ url_for('main.marketplace') }}">Marketplace</a>
     {% if current_user.is_authenticated %}
-      <a href="{{ url_for('main.sell') }}" class="nav-sell">＋ Sell</a>
       <a href="{{ url_for('main.shopping_bag') }}" class="bag-link" aria-label="Shopping bag">♧ Bag <span class="bag-count">{{ current_user.cart_items|length }}</span></a>
 
       <div class="account-dropdown" id="accountDropdown">
