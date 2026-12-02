@@ -30,6 +30,8 @@ def create_app():
     login_manager.init_app(app)
 
     login_manager.login_view = "main.login"
+    # Strong session protection helps reject a session copied to another browser/device.
+    login_manager.session_protection = "strong"
     login_manager.login_message_category = "error"
 
     # Register website routes
