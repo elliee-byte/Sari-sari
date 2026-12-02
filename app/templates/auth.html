@@ -1,1 +1,76 @@
-{% extends "base.html" %}{% block title %}{{ 'Create account' if mode=='register' else 'Log in' }} | Sari-Sari Tech{% endblock %}{% block content %}<div class="auth-wrap"><div class="auth-card"><span class="eyebrow">WELCOME TO SARI-SARI TECH</span><h1>{{ 'Create your account' if mode=='register' else 'Welcome back' }}</h1><p class="muted">{{ 'Join the student marketplace.' if mode=='register' else 'Log in to manage your marketplace activity.' }}</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if mode=='register' %}<label>Full name *<input name="full_name" required maxlength="120"></label><label>Username *<input name="username" required maxlength="40"></label><label>Email address *<input type="email" name="email" required></label><label>Password *<input type="password" name="password" minlength="8" required><small>At least 8 characters.</small></label><label>Confirm password *<input type="password" name="confirm_password" minlength="8" required></label><label>Program / department<input name="program"></label><label>Year level<select name="year_level"><option value="">Select year level</option>{% for y in ['1st Year','2nd Year','3rd Year','4th Year','5th Year','Other'] %}<option>{{ y }}</option>{% endfor %}</select></label>{% else %}<label>Username or email<input name="identity" required></label><label>Password<input type="password" name="password" required></label><p class="muted">For your security, this device will not save your login. Please log out when using a shared device.</p>{% endif %}<button class="btn btn-primary full">{{ 'Create account' if mode=='register' else 'Log in' }}</button></form>{% if mode == "login" %}<form method="post" action="{{ url_for('main.resend_verification') }}" class="resend-verification-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>TUP email for verification link<input type="email" name="email" required placeholder="name@tup.edu.ph"></label><button class="btn btn-outline full" type="submit">Resend verification email</button></form>{% endif %}<p class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('main.login') }}">Log in</a>{% else %}New here? <a href="{{ url_for('main.register') }}">Create an account</a>{% endif %}</p></div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}{{ 'Create account' if mode=='register' else 'Log in' }} | Sari-Sari Tech{% endblock %}
+{% block content %}
+<style>
+  .auth-field-error { color: #dc2626; display: block; margin-top: 5px; font-size: 0.875rem; }
+  .auth-input-error { border: 1px solid #dc2626 !important; }
+</style>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <span class="eyebrow">WELCOME TO SARI-SARI TECH</span>
+    <h1>{{ 'Create your account' if mode=='register' else 'Welcome back' }}</h1>
+    <p class="muted">{{ 'Join the student marketplace.' if mode=='register' else 'Log in to manage your marketplace activity.' }}</p>
+
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if mode == 'register' %}
+        <label>Full name *
+          <input name="full_name" required maxlength="120" value="{{ values.get('full_name', '') }}" class="{{ 'auth-input-error' if errors.get('full_name') else '' }}">
+          {% if errors.get('full_name') %}<span class="auth-field-error">{{ errors.get('full_name') }}</span>{% endif %}
+        </label>
+
+        <label>Username *
+          <input name="username" required maxlength="40" value="{{ values.get('username', '') }}" class="{{ 'auth-input-error' if errors.get('username') else '' }}">
+          {% if errors.get('username') %}<span class="auth-field-error">{{ errors.get('username') }}</span>{% endif %}
+        </label>
+
+        <label>Email address *
+          <input type="email" name="email" required value="{{ values.get('email', '') }}" class="{{ 'auth-input-error' if errors.get('email') else '' }}">
+          {% if errors.get('email') %}<span class="auth-field-error">{{ errors.get('email') }}</span>{% endif %}
+        </label>
+
+        <label>Password *
+          <input type="password" name="password" minlength="8" required class="{{ 'auth-input-error' if errors.get('password') else '' }}">
+          <small>At least 8 characters. Passwords are not saved if validation fails.</small>
+          {% if errors.get('password') %}<span class="auth-field-error">{{ errors.get('password') }}</span>{% endif %}
+        </label>
+
+        <label>Confirm password *
+          <input type="password" name="confirm_password" minlength="8" required class="{{ 'auth-input-error' if errors.get('confirm_password') else '' }}">
+          {% if errors.get('confirm_password') %}<span class="auth-field-error">{{ errors.get('confirm_password') }}</span>{% endif %}
+        </label>
+
+        <label>Program / department
+          <input name="program" value="{{ values.get('program', '') }}" class="{{ 'auth-input-error' if errors.get('program') else '' }}">
+          {% if errors.get('program') %}<span class="auth-field-error">{{ errors.get('program') }}</span>{% endif %}
+        </label>
+
+        <label>Year level
+          <select name="year_level" class="{{ 'auth-input-error' if errors.get('year_level') else '' }}">
+            <option value="" {{ 'selected' if not values.get('year_level') else '' }}>Select year level</option>
+            {% for y in ['1st Year','2nd Year','3rd Year','4th Year','5th Year','Other'] %}
+              <option value="{{ y }}" {{ 'selected' if values.get('year_level') == y else '' }}>{{ y }}</option>
+            {% endfor %}
+          </select>
+          {% if errors.get('year_level') %}<span class="auth-field-error">{{ errors.get('year_level') }}</span>{% endif %}
+        </label>
+      {% else %}
+        <label>Username or email<input name="identity" required></label>
+        <label>Password<input type="password" name="password" required></label>
+        <p class="muted">For your security, this device will not save your login. Please log out when using a shared device.</p>
+      {% endif %}
+      <button class="btn btn-primary full">{{ 'Create account' if mode=='register' else 'Log in' }}</button>
+    </form>
+
+    {% if mode == "login" %}
+      <form method="post" action="{{ url_for('main.resend_verification') }}" class="resend-verification-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>TUP email for verification link<input type="email" name="email" required placeholder="name@tup.edu.ph"></label>
+        <button class="btn btn-outline full" type="submit">Resend verification email</button>
+      </form>
+    {% endif %}
+
+    <p class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('main.login') }}">Log in</a>{% else %}New here? <a href="{{ url_for('main.register') }}">Create an account</a>{% endif %}</p>
+  </div>
+</div>
+{% endblock %}
