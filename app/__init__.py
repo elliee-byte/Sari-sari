@@ -55,13 +55,13 @@ def create_app():
         # Add profile fields to existing databases without deleting user data.
         user_columns = {column["name"] for column in inspect(db.engine).get_columns("user")}
         existing_user_columns = {
-            "bio": "TEXT",
-            "facebook_url": "VARCHAR(500)",
-            "profile_photo": "VARCHAR(255)",
+            "bio": "ALTER TABLE user ADD COLUMN bio TEXT",
+            "facebook_url": "ALTER TABLE user ADD COLUMN facebook_url VARCHAR(500)",
+            "profile_photo": "ALTER TABLE user ADD COLUMN profile_photo VARCHAR(255)",
         }
-        for column_name, column_type in existing_user_columns.items():
+        for column_name, statement in existing_user_columns.items():
             if column_name not in user_columns:
-                db.session.execute(text(f"ALTER TABLE user ADD COLUMN {column_name} {column_type}"))
+                db.session.execute(text(statement))
         # Preserve access for accounts created before email verification was introduced.
         if "is_verified" not in user_columns:
             db.session.execute(text("ALTER TABLE user ADD COLUMN is_verified BOOLEAN NOT NULL DEFAULT 1"))
