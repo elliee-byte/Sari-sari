@@ -30,8 +30,9 @@
             <small>@{{ current_user.username }}</small>
           </div>
           <a href="{{ url_for('main.profile') }}"><span class="menu-icon">♙</span>Profile</a>
-          <a href="{{ url_for('main.my_listings') }}"><span class="menu-icon">▤</span>Listing</a>
-          <a href="{{ url_for('main.my_orders') }}"><span class="menu-icon">▣</span>Orders</a>
+          <a href="{{ url_for('main.my_listings') }}"><span class="menu-icon">▤</span>My Listings</a>
+          <a href="{{ url_for('main.my_sales') }}"><span class="menu-icon">▣</span>Seller Orders</a>
+          <a href="{{ url_for('main.my_orders') }}"><span class="menu-icon">▧</span>My Purchases</a>
           <a href="{{ url_for('main.favorites') }}"><span class="menu-icon">♡</span>Favorites</a>
           <a href="{{ url_for('main.sell') }}"><span class="menu-icon">＋</span>Sell</a>
           <div class="account-menu-divider"></div>
