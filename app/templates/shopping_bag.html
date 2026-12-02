@@ -17,13 +17,13 @@
         {% if item.listing.status != 'Available' or item.listing.quantity < item.quantity %}<span class="bag-warning">Stock changed. Update or remove this item before checkout.</span>{% endif %}
       </div>
       <div class="bag-item-actions">
-        <form method="post" action="{{ url_for('main.update_bag_item', item_id=item.id) }}"><label>Qty <input type="number" name="quantity" min="1" max="{{ item.listing.quantity }}" value="{{ item.quantity }}" required></label><button class="btn btn-outline btn-small">Update</button></form>
-        <form method="post" action="{{ url_for('main.remove_bag_item', item_id=item.id) }}"><button class="text-link remove-bag" type="submit">Remove</button></form>
+        <form method="post" action="{{ url_for('main.update_bag_item', item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Qty <input type="number" name="quantity" min="1" max="{{ item.listing.quantity }}" value="{{ item.quantity }}" required></label><button class="btn btn-outline btn-small">Update</button></form>
+        <form method="post" action="{{ url_for('main.remove_bag_item', item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-link remove-bag" type="submit">Remove</button></form>
       </div>
     </article>
     {% endfor %}
   </section>
-  <aside class="bag-summary"><h2>Order summary</h2><div><span>Subtotal</span><strong>₱{{ '%.2f'|format(total) }}</strong></div><p>Stock is checked again when you place your orders. Payment and meet-up arrangements are made with each seller.</p><form method="post" action="{{ url_for('main.checkout_bag') }}"><button class="btn btn-primary full" type="submit">Place Orders</button></form><a class="text-link" href="{{ url_for('main.marketplace') }}">Continue browsing</a></aside>
+  <aside class="bag-summary"><h2>Order summary</h2><div><span>Subtotal</span><strong>₱{{ '%.2f'|format(total) }}</strong></div><p>Stock is checked again when you place your orders. Payment and meet-up arrangements are made with each seller.</p><form method="post" action="{{ url_for('main.checkout_bag') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary full" type="submit">Place Orders</button></form><a class="text-link" href="{{ url_for('main.marketplace') }}">Continue browsing</a></aside>
 </div>
 {% else %}
 <div class="empty-state bag-empty"><div>▣</div><h3>Your bag is waiting for something lovely</h3><p>Add products from the marketplace and they will appear here.</p><a class="btn btn-primary" href="{{ url_for('main.marketplace') }}">Browse marketplace</a></div>
