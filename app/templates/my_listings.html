@@ -20,11 +20,11 @@
     <small>{{ listing.category.name }} · ₱{{ '%.2f'|format(listing.price) }}</small>
     <span class="status-text">{{ listing.status }}</span>
   </div>
-  <form method="post" action="{{ url_for('main.update_status', listing_id=listing.id) }}">
+  <form method="post" action="{{ url_for('main.update_status', listing_id=listing.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <select name="status" aria-label="Listing status">{% for s in ['Available','Reserved','Sold'] %}<option {% if listing.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
     <button class="btn btn-outline btn-small">Update</button>
   </form>
-  <form method="post" action="{{ url_for('main.delete_listing', listing_id=listing.id) }}" onsubmit="return confirm('Delete this listing? This cannot be undone.');">
+  <form method="post" action="{{ url_for('main.delete_listing', listing_id=listing.id) }}" onsubmit="return confirm('Delete this listing? This cannot be undone.');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button class="btn btn-danger btn-small">Delete</button>
   </form>
 </article>
