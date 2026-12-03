@@ -199,7 +199,7 @@ def update_order_status(order_id):
         flash("This order was already updated.", "error")
         return redirect(url_for("main.my_sales"))
     if new_status == "Cancelled":
-        db.session.execute(update(Listing).where(Listing.id == order.listing_id).values(quantity=Listing.quantity + order.quantity, status="Available"))
+        db.session.execute(update(Listing).where(Listing.id == order.listing_id).values(quantity=Listing.quantity + order.quantity, status=case((Listing.status == "Sold", "Available"), else_=Listing.status)))
     db.session.commit()
     flash("Order status updated.", "success")
     return redirect(url_for("main.my_sales"))
@@ -389,7 +389,7 @@ def sell():
             description = request.form.get("description", "").strip()
             category_id = request.form.get("category_id", type=int)
             price = request.form.get("price", type=float)
-            quantity = request.form.get("quantity", 1, type=int)
+            quantity = request.form.get("quantity", type=int)
             condition = request.form.get("condition", "")
             category = db.session.get(Category, category_id) if category_id else None
             if (not title or len(title) > 120 or not description or len(description) > 3000
@@ -483,6 +483,8 @@ def toggle_favorite(listing_id):
         flash("Your account must be active before saving favorites.", "error")
         return redirect(url_for("main.login"))
     listing = db.get_or_404(Listing, listing_id)
+    if listing.moderation_status != "normal" or listing.status == "Sold":
+        abort(404)
     if listing.seller_id == current_user.id:
         flash("You cannot favorite your own listing.", "error")
     else:
@@ -499,7 +501,7 @@ def toggle_favorite(listing_id):
 @main.route("/favorites")
 @login_required
 def favorites():
-    saved = [f.listing for f in current_user.favorites if f.listing.status != "Sold"]
+    saved = [f.listing for f in current_user.favorites if f.listing.status != "Sold" and f.listing.moderation_status == "normal"]
     return render_template("favorites.html", listings=saved)
 
 
@@ -514,7 +516,7 @@ def shopping_bag():
 @login_required
 def add_to_bag(listing_id):
     listing = db.get_or_404(Listing, listing_id)
-    quantity = request.form.get("quantity", 1, type=int)
+    quantity = request.form.get("quantity", type=int)
     if listing.seller_id == current_user.id:
         flash("You cannot add your own listing to your bag.", "error")
     elif listing.status != "Available" or listing.moderation_status != "normal" or listing.quantity < 1:
