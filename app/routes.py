@@ -1,8 +1,8 @@
-import os, uuid, re
+import os, uuid, re, math
 from functools import wraps
 from sqlalchemy import update, case, or_
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
@@ -19,31 +19,58 @@ ALLOWED_EMAIL_DOMAINS = {"tup.edu.ph", "gmail.com"}
 CATEGORIES = ["TUP Uniforms","PATHFIT Uniforms", "NSTP Uniforms", "Secondhand Wearables", "Food", "ACSO Merchandise", "Handcrafted Items", "School Supplies", "Electronics and Gadgets", "Books and Learning Materials", "Accessories", "Others"]
 
 
+def is_safe_redirect_target(target):
+    """Allow only redirects that resolve back to this application's host."""
+    if not target:
+        return False
+    reference = urlparse(request.host_url)
+    candidate = urlparse(urljoin(request.host_url, target))
+    return candidate.scheme in {"http", "https"} and candidate.netloc == reference.netloc
+
+
 def seed_categories():
     for name in CATEGORIES:
         if not Category.query.filter_by(name=name).first():
             db.session.add(Category(name=name, is_active=True))
     db.session.commit()
 
-def save_images(files):
+def save_images(files, max_files=5):
+    """Validate and save a small set of raster images; clean up on any failure."""
+    selected = [file for file in files if file and file.filename]
+    if len(selected) > max_files:
+        raise ValueError(f"You can upload a maximum of {max_files} photo(s).")
+
     saved = []
     upload_dir = Path(current_app.config["UPLOAD_FOLDER"])
-    for file in files:
-        if not file or not file.filename:
-            continue
-        ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
-        if ext not in ALLOWED_EXTENSIONS:
-            raise ValueError("Only JPG, PNG, and WEBP images are allowed.")
-        filename = f"{uuid.uuid4().hex}.{ext}"
-        path = upload_dir / filename
-        file.save(path)
-        try:
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    format_extensions = {"JPEG": {"jpg", "jpeg"}, "PNG": {"png"}, "WEBP": {"webp"}}
+    try:
+        for file in selected:
+            ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+            if ext not in ALLOWED_EXTENSIONS:
+                raise ValueError("Only JPG, PNG, and WEBP images are allowed.")
+            filename = f"{uuid.uuid4().hex}.{ext}"
+            path = upload_dir / filename
+            file.save(path)
             with Image.open(path) as img:
+                image_format = img.format
+                width, height = img.size
                 img.verify()
-        except Exception:
-            path.unlink(missing_ok=True)
-            raise ValueError("One of the uploaded files is not a valid image.")
-        saved.append(filename)
+            if image_format not in format_extensions or ext not in format_extensions[image_format]:
+                path.unlink(missing_ok=True)
+                raise ValueError("The image content must match its JPG, PNG, or WEBP file extension.")
+            if width < 1 or height < 1 or width * height > 40_000_000:
+                path.unlink(missing_ok=True)
+                raise ValueError("Images must be no larger than 40 megapixels.")
+            saved.append(filename)
+    except Image.DecompressionBombError as exc:
+        for filename in saved:
+            (upload_dir / filename).unlink(missing_ok=True)
+        raise ValueError("One of the images is too large to process safely.") from exc
+    except Exception:
+        for filename in saved:
+            (upload_dir / filename).unlink(missing_ok=True)
+        raise
     return saved
 
 @main.route("/")
@@ -98,7 +125,11 @@ def marketplace():
 @main.route("/listing/<int:listing_id>")
 def listing_detail(listing_id):
     listing = db.get_or_404(Listing, listing_id)
-    if listing.status == "Sold" and (not current_user.is_authenticated or current_user.id != listing.seller_id):
+    is_seller = current_user.is_authenticated and current_user.id == listing.seller_id
+    is_buyer = current_user.is_authenticated and Order.query.filter_by(
+        buyer_id=current_user.id, listing_id=listing.id
+    ).first() is not None
+    if listing.status == "Sold" and not (is_seller or is_buyer):
         abort(404)
     if listing.moderation_status != "normal":
         if not current_user.is_authenticated or current_user.id != listing.seller_id:
@@ -194,9 +225,8 @@ def register():
             errors["username"] = "Enter a username of 40 characters or fewer."
         elif User.query.filter_by(username=values["username"]).first():
             errors["username"] = "That username is already registered."
-        email_match = re.fullmatch(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+)", values["email"])
-        email_domain = email_match.group(1).lower() if email_match else ""
-        if not email_match or email_domain not in ALLOWED_EMAIL_DOMAINS or len(values["email"]) > 120:
+        email_match = re.fullmatch(r"[A-Za-z0-9._%+-]+@(tup\\.edu\\.ph|gmail\\.com)", values["email"], re.IGNORECASE)
+        if not email_match or ".." in values["email"] or len(values["email"]) > 120:
             errors["email"] = "Use an email ending in @tup.edu.ph or @gmail.com."
         elif User.query.filter_by(email=values["email"]).first():
             errors["email"] = "That email address is already registered."
@@ -206,6 +236,8 @@ def register():
             errors["student_id"] = "That student ID is already registered."
         if len(values["program"]) > 100:
             errors["program"] = "Program / department must be 100 characters or fewer."
+        if values["year_level"] and values["year_level"] not in {"1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "Other"}:
+            errors["year_level"] = "Please choose a valid year level."
         if len(values["year_level"]) > 30:
             errors["year_level"] = "Please choose a valid year level."
         if len(password) < 8:
@@ -257,11 +289,12 @@ def login():
         session.clear()
         login_user(user, remember=False, fresh=True)
         flash("Welcome back!", "success")
-        return redirect(request.args.get("next") or url_for("main.home"))
+        next_url = request.args.get("next", "")
+        return redirect(next_url if is_safe_redirect_target(next_url) else url_for("main.home"))
     return render_template("auth.html", mode="login")
 
 
-@main.route("/logout")
+@main.route("/logout", methods=["POST"])
 @login_required
 def logout():
     logout_user()
@@ -346,15 +379,23 @@ def sell():
             quantity = request.form.get("quantity", 1, type=int)
             condition = request.form.get("condition", "")
             category = db.session.get(Category, category_id) if category_id else None
-            if not title or not description or not category or price is None or price < 0 or quantity < 1 or condition not in CONDITIONS:
-                raise ValueError("Please complete the required fields with valid values.")
-            uploaded = save_images(request.files.getlist("photos"))
+            if (not title or len(title) > 120 or not description or len(description) > 3000
+                    or not category or price is None or not math.isfinite(price) or price < 0
+                    or price > 1_000_000_000 or quantity < 1 or quantity > 10000
+                    or condition not in CONDITIONS):
+                raise ValueError("Please complete the required fields with valid values. Keep the title within 120 characters, description within 3,000 characters, price within ₱1 billion, and quantity between 1 and 10,000.")
+            extra_fields = {
+                "size": (request.form.get("size", "").strip(), 10),
+                "fit": (request.form.get("fit", "").strip(), 30),
+                "program": (request.form.get("program", "").strip(), 100),
+                "item_type": (request.form.get("item_type", "").strip(), 80),
+                "meeting_location": (request.form.get("meeting_location", "").strip(), 120),
+            }
+            if any(len(value) > limit for value, limit in extra_fields.values()):
+                raise ValueError("One or more additional product details exceed the allowed length.")
+            uploaded = save_images(request.files.getlist("photos"), max_files=5)
             if not uploaded:
                 raise ValueError("Please upload at least one product photo.")
-            if len(uploaded) > 5:
-                for name in uploaded:
-                    (Path(current_app.config["UPLOAD_FOLDER"]) / name).unlink(missing_ok=True)
-                raise ValueError("You can upload a maximum of five photos.")
             listing = Listing(seller_id=current_user.id, category_id=category.id,
                 title=title, description=description, price=price, quantity=quantity,
                 negotiable=bool(request.form.get("negotiable")), condition=condition,
@@ -398,10 +439,15 @@ def delete_listing(listing_id):
     listing = db.get_or_404(Listing, listing_id)
     if listing.seller_id != current_user.id:
         abort(403)
-    for image in listing.images:
-        (Path(current_app.config["UPLOAD_FOLDER"]) / image.filename).unlink(missing_ok=True)
+    if Order.query.filter_by(listing_id=listing.id).first():
+        flash("This listing has order history and cannot be deleted. You can mark it as Sold instead.", "error")
+        return redirect(url_for("main.my_listings"))
+    CartItem.query.filter_by(listing_id=listing.id).delete(synchronize_session=False)
+    image_names = [image.filename for image in listing.images]
     db.session.delete(listing)
     db.session.commit()
+    for filename in image_names:
+        (Path(current_app.config["UPLOAD_FOLDER"]) / filename).unlink(missing_ok=True)
     flash("Listing deleted.", "success")
     return redirect(url_for("main.my_listings"))
 
