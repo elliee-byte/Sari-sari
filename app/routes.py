@@ -435,8 +435,14 @@ def login():
             supplied = _login_code_digest(challenge.challenge_id, code) if re.fullmatch(r"\d{6}", code) else ""
             if not supplied or not hmac.compare_digest(expected, supplied):
                 challenge.attempts += 1
+                if challenge.attempts >= 5:
+                    db.session.delete(challenge)
+                    db.session.commit()
+                    session.clear()
+                    flash("Too many incorrect attempts. Please start the login process again.", "error")
+                    return render_template("auth.html", mode="login", step="credentials")
                 db.session.commit()
-                remaining = max(0, 5 - challenge.attempts)
+                remaining = 5 - challenge.attempts
                 flash(f"Incorrect code. {remaining} attempt(s) remaining.", "error")
                 return render_template(
                     "auth.html", mode="login", step="verify",
