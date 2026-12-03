@@ -189,10 +189,11 @@ def update_order_status(order_id):
     if order.listing.seller_id != current_user.id:
         abort(403)
     new_status = request.form.get("status")
-    if new_status not in {"Confirmed", "Cancelled"} or order.status != "Pending":
+    allowed_transitions = {"Pending": {"Confirmed", "Cancelled"}, "Confirmed": {"Completed"}}
+    if new_status not in allowed_transitions.get(order.status, set()):
         flash("This order can no longer be changed.", "error")
         return redirect(url_for("main.my_sales"))
-    result = db.session.execute(update(Order).where(Order.id == order.id, Order.status == "Pending").values(status=new_status))
+    result = db.session.execute(update(Order).where(Order.id == order.id, Order.status == order.status).values(status=new_status))
     if result.rowcount != 1:
         db.session.rollback()
         flash("This order was already updated.", "error")
