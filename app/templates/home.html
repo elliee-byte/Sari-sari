@@ -4,7 +4,7 @@
  <div class="category-shortcut-list">
  {% for category in categories %}
  <a class="category-shortcut" href="{{ url_for('main.marketplace', category=category.id) }}">
-  <span class="category-shortcut-icon" aria-hidden="true">{{ ['👔','🏃','🎽','🧥','🍱','🎒','🧶','✏️','💻','📚','👜','✨'][loop.index0 % 12] }}</span>
+  <span class="category-shortcut-icon category-artwork" aria-hidden="true" style="background-position: {{ {'TUP Uniforms':'0% 0%','PATHFIT Uniforms':'33.333% 0%','NSTP Uniforms':'66.667% 0%','Secondhand Wearables':'100% 0%','Food':'0% 50%','ACSO Merchandise':'33.333% 50%','Handcrafted Items':'66.667% 50%','School Supplies':'100% 50%','Electronics and Gadgets':'0% 100%','Books and Learning Materials':'33.333% 100%','Accessories':'66.667% 100%','Others':'100% 100%'}.get(category.name, '100% 100%') }}"></span>
   <span class="category-shortcut-name">{{ {'TUP Uniforms':'TUP Uniform','PATHFIT Uniforms':'PATHFIT','NSTP Uniforms':'NSTP','Secondhand Wearables':'Pre-loved','Food':'Food','ACSO Merchandise':'ACSO','Handcrafted Items':'Handmade','School Supplies':'Supplies','Electronics and Gadgets':'Gadgets','Books and Learning Materials':'Books','Accessories':'Accessories','Others':'Others'}.get(category.name, category.name) }}</span>
  </a>
  {% endfor %}
