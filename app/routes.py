@@ -210,14 +210,14 @@ def register():
         if not values["username"] or len(values["username"]) > 40:
             errors["username"] = "Enter a username of 40 characters or fewer."
         elif User.query.filter_by(username=values["username"]).first():
-            errors["username"] = "That username is already taken."
+            errors["username"] = "That username is already registered."
         if not re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", values["email"]) or len(values["email"]) > 120:
             errors["email"] = "Enter a valid Gmail address ending in @gmail.com."
         elif User.query.filter_by(email=values["email"]).first():
             errors["email"] = "That Gmail address is already registered."
         if not re.fullmatch(r"TUPM-\d{2}-\d{4}", values["student_id"]):
             errors["student_id"] = "Use TUPM-YY-NNNN (example: TUPM-26-1234)."
-        elif User.query.filter_by(student_id=values["student_id"]).first():
+        elif values["student_id"] and User.query.filter(User.student_id == values["student_id"]).first():
             errors["student_id"] = "That student ID is already registered."
         if len(values["program"]) > 100:
             errors["program"] = "Program / department must be 100 characters or fewer."
@@ -236,11 +236,18 @@ def register():
             full_name=values["full_name"], username=values["username"],
             email=values["email"], student_id=values["student_id"],
             program=values["program"], year_level=values["year_level"],
-            eligibility_status="pending", is_verified=False, is_active=True, is_admin=False
+            eligibility_status="pending", account_status="active",
+            is_verified=False, is_active=True, is_admin=False
         )
         user.set_password(password)
-        db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.add(user)
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Could not save new account")
+            flash("We could not create your account. Please check your details and try again.", "error")
+            return render_template("auth.html", mode="register", values=values, errors=errors)
         try:
             send_verification_code(user)
             flash("Account created! A six-digit code was sent to your Gmail. It expires in 10 minutes.", "success")
@@ -277,9 +284,16 @@ def verify():
                 user.verification_code_hash = None
                 user.verification_code_expires_at = None
                 user.verification_attempts = 0
-                db.session.commit()
-                flash("Gmail verified successfully! You can now log in.", "success")
-                return redirect(url_for("main.login"))
+                try:
+                    db.session.commit()
+                except Exception:
+                    db.session.rollback()
+                    current_app.logger.exception("Could not complete Gmail verification")
+                    flash("Verification could not be completed. Please try again.", "error")
+                    return render_template("verify.html", email=email)
+                login_user(user, remember=False, fresh=True)
+                flash("Gmail verified successfully! Welcome to Sari-Sari Tech.", "success")
+                return redirect(url_for("main.home"))
             db.session.commit()
             flash("Incorrect verification code. Please try again.", "error")
     return render_template("verify.html", email=email)
@@ -312,18 +326,19 @@ def login():
         identity = request.form.get("identity", "").strip()
         password = request.form.get("password", "")
         user = User.query.filter(or_(User.username == identity, User.email == identity.lower())).first()
-        if user and user.check_password(password):
-            if not user.is_active or user.account_status != "active":
-                flash("Your account has been disabled.", "error")
-                return redirect(url_for("main.login"))
-            if not user.is_verified:
-                flash("Please verify your Gmail address before logging in.", "error")
-                return redirect(url_for("main.verify", email=user.email))
-            session.clear()
-            login_user(user, remember=False, fresh=True)
-            flash("Welcome back!", "success")
-            return redirect(request.args.get("next") or url_for("main.home"))
-        flash("Invalid login details.", "error")
+        if not user or not user.check_password(password):
+            flash("Invalid login details.", "error")
+            return render_template("auth.html", mode="login")
+        if user.account_status != "active" or not user.is_active:
+            flash("Your account has been disabled.", "error")
+            return redirect(url_for("main.login"))
+        if not user.is_verified:
+            flash("Please verify your Gmail address before logging in.", "error")
+            return redirect(url_for("main.verify", email=user.email))
+        session.clear()
+        login_user(user, remember=False, fresh=True)
+        flash("Welcome back!", "success")
+        return redirect(request.args.get("next") or url_for("main.home"))
     return render_template("auth.html", mode="login")
 
 
