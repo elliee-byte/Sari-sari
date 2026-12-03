@@ -19,13 +19,8 @@ class User(UserMixin, db.Model):
     account_status = db.Column(db.String(20), default="active", nullable=False)
     # Student IDs are private and displayed only in the admin user-management page.
     student_id = db.Column(db.String(20), unique=True, nullable=True, index=True)
-    is_verified = db.Column(db.Boolean, default=False, nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     is_admin = db.Column(db.Boolean, default=False, nullable=False)
-    verification_code_hash = db.Column(db.String(255))
-    verification_code_expires_at = db.Column(db.DateTime)
-    verification_attempts = db.Column(db.Integer, default=0, nullable=False)
-    verification_last_sent_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     listings = db.relationship("Listing", backref="seller", lazy=True)
