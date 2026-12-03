@@ -1,12 +1,10 @@
-import os, uuid, re, math
+import uuid, re, math
 from functools import wraps
 from sqlalchemy import update, case, or_
 from pathlib import Path
 from urllib.parse import urlparse
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
 from flask_login import login_user, logout_user, login_required, current_user
-from werkzeug.utils import secure_filename
-from werkzeug.security import generate_password_hash, check_password_hash
 from PIL import Image
 from .extensions import db, limiter
 from .models import User, Category, Listing, ListingImage, Favorite, Order, CartItem
@@ -15,7 +13,6 @@ main = Blueprint("main", __name__)
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 CONDITIONS = ["Brand New", "Like New", "Gently Used", "Used", "Heavily Used"]
 STATUSES = ["Available", "Reserved", "Sold"]
-ALLOWED_EMAIL_DOMAINS = {"tup.edu.ph", "gmail.com"}
 CATEGORIES = ["TUP Uniforms","PATHFIT Uniforms", "NSTP Uniforms", "Secondhand Wearables", "Food", "ACSO Merchandise", "Handcrafted Items", "School Supplies", "Electronics and Gadgets", "Books and Learning Materials", "Accessories", "Others"]
 
 
@@ -245,8 +242,8 @@ def register():
             errors["year_level"] = "Please choose a valid year level."
         if len(values["year_level"]) > 30:
             errors["year_level"] = "Please choose a valid year level."
-        if len(password) < 8:
-            errors["password"] = "Password must be at least 8 characters. Please retype it."
+        if len(password) < 8 or len(password) > 128:
+            errors["password"] = "Password must be between 8 and 128 characters. Please retype it."
         if not confirm or confirm != password:
             errors["confirm_password"] = "Passwords do not match. Please retype both fields."
         for field in errors:
@@ -338,6 +335,8 @@ def profile():
                 raise ValueError("Your name cannot be empty.")
             if len(full_name) > 120 or len(program) > 100 or len(year_level) > 30 or len(bio) > 500:
                 raise ValueError("Please keep your name, program, year level, and bio within the indicated limits.")
+            if year_level and year_level not in {"1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "Graduate"}:
+                raise ValueError("Please choose a valid year level.")
 
             old_photo = current_user.profile_photo
             photo = request.files.get("profile_photo")
