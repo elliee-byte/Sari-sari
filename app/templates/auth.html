@@ -22,8 +22,9 @@
           <input name="username" required maxlength="40" value="{{ values.get('username', '') }}" class="{{ 'auth-input-error' if errors.get('username') else '' }}">
           {% if errors.get('username') %}<span class="auth-field-error">{{ errors.get('username') }}</span>{% endif %}
         </label>
-        <label>Gmail address *
-          <input type="email" name="email" required value="{{ values.get('email', '') }}" placeholder="yourname@gmail.com" class="{{ 'auth-input-error' if errors.get('email') else '' }}">
+        <label>Email address *
+          <input type="email" name="email" required value="{{ values.get('email', '') }}" placeholder="name@tup.edu.ph or name@gmail.com" class="{{ 'auth-input-error' if errors.get('email') else '' }}">
+          <small>Use your TUP email (@tup.edu.ph) or Gmail (@gmail.com).</small>
           {% if errors.get('email') %}<span class="auth-field-error">{{ errors.get('email') }}</span>{% endif %}
         </label>
         <label>TUP student ID *
@@ -56,18 +57,10 @@
       {% else %}
         <label>Username or email<input name="identity" required></label>
         <label>Password<input type="password" name="password" required></label>
-        <p class="muted">For your security, this device will not save your login. Please log out when using a shared device.</p>
+        <p class="muted">Your login stays active as you navigate and refresh this page. Please log out when using a shared device.</p>
       {% endif %}
       <button class="btn btn-primary full">{{ 'Create account' if mode=='register' else 'Log in' }}</button>
     </form>
-
-    {% if mode == "login" %}
-      <form method="post" action="{{ url_for('main.resend_verification') }}" class="resend-verification-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Gmail address for verification code<input type="email" name="email" required placeholder="yourname@gmail.com"></label>
-        <button class="btn btn-outline full" type="submit">Resend verification code</button>
-      </form>
-    {% endif %}
 
     <p class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('main.login') }}">Log in</a>{% else %}New here? <a href="{{ url_for('main.register') }}">Create an account</a>{% endif %}</p>
   </div>
