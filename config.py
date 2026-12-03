@@ -12,7 +12,10 @@ class Config:
         "DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'sari_sari_tech.db'}"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {"connect_args": {"timeout": 15}}
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"connect_args": {"timeout": 15}}
+        if SQLALCHEMY_DATABASE_URI.startswith("sqlite:") else {}
+    )
 
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
