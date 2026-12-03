@@ -115,3 +115,15 @@ class CartItem(db.Model):
     user = db.relationship("User", backref=db.backref("cart_items", cascade="all, delete-orphan", lazy=True))
     listing = db.relationship("Listing")
     __table_args__ = (db.UniqueConstraint("user_id", "listing_id", name="unique_user_cart_listing"),)
+
+
+
+class LoginVerification(db.Model):
+    """Short-lived, single-use email code used to complete a login."""
+    id = db.Column(db.Integer, primary_key=True)
+    challenge_id = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    code_hash = db.Column(db.String(64), nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
