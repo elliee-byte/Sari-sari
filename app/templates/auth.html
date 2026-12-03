@@ -54,12 +54,24 @@
           </select>
           {% if errors.get('year_level') %}<span class="auth-field-error">{{ errors.get('year_level') }}</span>{% endif %}
         </label>
+      {% elif step == 'verify' %}
+        <p class="muted">We sent a six-digit code to <strong>{{ masked_email }}</strong>. Enter it below to finish logging in. The code expires in 10 minutes.</p>
+        <label>Email verification code
+          <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required autofocus placeholder="000000">
+        </label>
+        <button class="btn btn-primary full" type="submit" name="action" value="verify_code">Verify and log in</button>
+        <button class="btn btn-outline full" type="submit" name="action" value="resend_code" style="margin-top:10px">Resend code</button>
+        <p class="muted" style="font-size:12px;margin-top:12px">Didn't receive it? Check your spam folder before requesting another code.</p>
       {% else %}
-        <label>Username or email<input name="identity" required></label>
-        <label>Password<input type="password" name="password" required></label>
-        <p class="muted">Your login stays active as you navigate and refresh this page. Please log out when using a shared device.</p>
+        <label>Username or email
+          <input name="identity" required autocomplete="username" value="{{ identity|default('') }}">
+        </label>
+        <label>Password
+          <input type="password" name="password" required autocomplete="current-password">
+        </label>
+        <button class="btn btn-primary full" type="submit" name="action" value="send_code">Send verification code</button>
+        <p class="muted" style="font-size:12px;margin-top:12px">After your password is confirmed, we'll email you a one-time code. You'll be logged in as soon as the code is verified.</p>
       {% endif %}
-      <button class="btn btn-primary full">{{ 'Create account' if mode=='register' else 'Log in' }}</button>
     </form>
 
     <p class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('main.login') }}">Log in</a>{% else %}New here? <a href="{{ url_for('main.register') }}">Create an account</a>{% endif %}</p>
