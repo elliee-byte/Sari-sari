@@ -1,23 +1,21 @@
-import os, uuid, re, secrets
-from datetime import datetime, timedelta
+import os, uuid, re
 from functools import wraps
 from sqlalchemy import update, case, or_
 from pathlib import Path
 from urllib.parse import urlparse
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
 from flask_login import login_user, logout_user, login_required, current_user
-from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
-from flask_mail import Message
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from PIL import Image
-from .extensions import db, mail, limiter
+from .extensions import db, limiter
 from .models import User, Category, Listing, ListingImage, Favorite, Order, CartItem
 
 main = Blueprint("main", __name__)
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 CONDITIONS = ["Brand New", "Like New", "Gently Used", "Used", "Heavily Used"]
 STATUSES = ["Available", "Reserved", "Sold"]
+ALLOWED_EMAIL_DOMAINS = {"tup.edu.ph", "gmail.com"}
 CATEGORIES = ["TUP Uniforms","PATHFIT Uniforms", "NSTP Uniforms", "Secondhand Wearables", "Food", "ACSO Merchandise", "Handcrafted Items", "School Supplies", "Electronics and Gadgets", "Books and Learning Materials", "Accessories", "Others"]
 
 
@@ -172,21 +170,6 @@ def update_order_status(order_id):
     flash("Order status updated.", "success")
     return redirect(url_for("main.my_sales"))
 
-def send_verification_code(user):
-    """Email a hashed, short-lived six-digit verification code."""
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    user.verification_code_hash = generate_password_hash(code)
-    user.verification_code_expires_at = datetime.utcnow() + timedelta(minutes=10)
-    user.verification_attempts = 0
-    user.verification_last_sent_at = datetime.utcnow()
-    db.session.commit()
-    mail.send(Message(
-        subject="Your Sari-Sari Tech verification code",
-        recipients=[user.email],
-        body=f"Hello {user.full_name},\n\nYour verification code is {code}. It expires in 10 minutes. You have five attempts.\n\nIf you did not register, ignore this email."
-    ))
-
-
 @main.route("/register", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def register():
@@ -211,10 +194,12 @@ def register():
             errors["username"] = "Enter a username of 40 characters or fewer."
         elif User.query.filter_by(username=values["username"]).first():
             errors["username"] = "That username is already registered."
-        if not re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", values["email"]) or len(values["email"]) > 120:
-            errors["email"] = "Enter a valid Gmail address ending in @gmail.com."
+        email_match = re.fullmatch(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+)", values["email"])
+        email_domain = email_match.group(1).lower() if email_match else ""
+        if not email_match or email_domain not in ALLOWED_EMAIL_DOMAINS or len(values["email"]) > 120:
+            errors["email"] = "Use an email ending in @tup.edu.ph or @gmail.com."
         elif User.query.filter_by(email=values["email"]).first():
-            errors["email"] = "That Gmail address is already registered."
+            errors["email"] = "That email address is already registered."
         if not re.fullmatch(r"TUPM-\d{2}-\d{4}", values["student_id"]):
             errors["student_id"] = "Use TUPM-YY-NNNN (example: TUPM-26-1234)."
         elif values["student_id"] and User.query.filter(User.student_id == values["student_id"]).first():
@@ -237,7 +222,7 @@ def register():
             email=values["email"], student_id=values["student_id"],
             program=values["program"], year_level=values["year_level"],
             eligibility_status="pending", account_status="active",
-            is_verified=False, is_active=True, is_admin=False
+            is_active=True, is_admin=False
         )
         user.set_password(password)
         try:
@@ -248,73 +233,10 @@ def register():
             current_app.logger.exception("Could not save new account")
             flash("We could not create your account. Please check your details and try again.", "error")
             return render_template("auth.html", mode="register", values=values, errors=errors)
-        try:
-            send_verification_code(user)
-            flash("Account created! A six-digit code was sent to your Gmail. It expires in 10 minutes.", "success")
-        except Exception:
-            current_app.logger.exception("Could not send Gmail verification code")
-            flash("Your account was created, but the code could not be sent. Use Resend verification code.", "error")
-        return redirect(url_for("main.verify", email=user.email))
-    return render_template("auth.html", mode="register", values=values, errors=errors)
-
-
-@main.route("/verify", methods=["GET", "POST"])
-@limiter.limit("5 per minute", methods=["POST"])
-def verify():
-    if current_user.is_authenticated:
+        login_user(user, remember=False, fresh=True)
+        flash("Your account has been created. Welcome to Sari-Sari Tech!", "success")
         return redirect(url_for("main.home"))
-    email = request.args.get("email", "").strip().lower()
-    if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        code = request.form.get("code", "").strip()
-        user = User.query.filter_by(email=email).first()
-        if not user:
-            flash("We could not find an account for that Gmail address.", "error")
-        elif user.is_verified:
-            flash("This Gmail address is already verified. Please log in.", "success")
-            return redirect(url_for("main.login"))
-        elif user.verification_attempts >= 5:
-            flash("You have used all five attempts. Request a new code.", "error")
-        elif not user.verification_code_hash or not user.verification_code_expires_at or user.verification_code_expires_at < datetime.utcnow():
-            flash("Your code has expired. Request a new code.", "error")
-        else:
-            user.verification_attempts += 1
-            if check_password_hash(user.verification_code_hash, code):
-                user.is_verified = True
-                user.verification_code_hash = None
-                user.verification_code_expires_at = None
-                user.verification_attempts = 0
-                try:
-                    db.session.commit()
-                except Exception:
-                    db.session.rollback()
-                    current_app.logger.exception("Could not complete Gmail verification")
-                    flash("Verification could not be completed. Please try again.", "error")
-                    return render_template("verify.html", email=email)
-                login_user(user, remember=False, fresh=True)
-                flash("Gmail verified successfully! Welcome to Sari-Sari Tech.", "success")
-                return redirect(url_for("main.home"))
-            db.session.commit()
-            flash("Incorrect verification code. Please try again.", "error")
-    return render_template("verify.html", email=email)
-
-
-@main.route("/resend-verification", methods=["POST"])
-@limiter.limit("5 per minute")
-def resend_verification():
-    email = request.form.get("email", "").strip().lower()
-    user = User.query.filter_by(email=email).first()
-    if user and not user.is_verified:
-        now = datetime.utcnow()
-        if user.verification_last_sent_at and now - user.verification_last_sent_at < timedelta(seconds=60):
-            flash("Please wait 60 seconds before requesting another code.", "error")
-            return redirect(url_for("main.verify", email=email))
-        try:
-            send_verification_code(user)
-        except Exception:
-            current_app.logger.exception("Could not resend Gmail verification code")
-    flash("If an unverified account exists for that Gmail address, a new code will be sent.", "info")
-    return redirect(url_for("main.verify", email=email))
+    return render_template("auth.html", mode="register", values=values, errors=errors)
 
 
 @main.route("/login", methods=["GET", "POST"])
@@ -332,9 +254,6 @@ def login():
         if user.account_status != "active" or not user.is_active:
             flash("Your account has been disabled.", "error")
             return redirect(url_for("main.login"))
-        if not user.is_verified:
-            flash("Please verify your Gmail address before logging in.", "error")
-            return redirect(url_for("main.verify", email=user.email))
         session.clear()
         login_user(user, remember=False, fresh=True)
         flash("Welcome back!", "success")
@@ -415,8 +334,8 @@ def public_profile(username):
 @main.route("/sell", methods=["GET", "POST"])
 @login_required
 def sell():
-    if not current_user.is_active or not current_user.is_verified:
-        flash("Verify your Gmail and make sure your account is active before posting listings.", "error")
+    if not current_user.is_active:
+        flash("Your account must be active before posting listings.", "error")
         return redirect(url_for("main.home"))
     if request.method == "POST":
         try:
@@ -489,8 +408,8 @@ def delete_listing(listing_id):
 @main.route("/listing/<int:listing_id>/favorite", methods=["POST"])
 @login_required
 def toggle_favorite(listing_id):
-    if not current_user.is_active or not current_user.is_verified:
-        flash("Verify your Gmail and make sure your account is active before saving favorites.", "error")
+    if not current_user.is_active:
+        flash("Your account must be active before saving favorites.", "error")
         return redirect(url_for("main.login"))
     listing = db.get_or_404(Listing, listing_id)
     if listing.seller_id == current_user.id:
