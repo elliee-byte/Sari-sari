@@ -57,7 +57,7 @@
       {% else %}
         <label>Username or email<input name="identity" required></label>
         <label>Password<input type="password" name="password" required></label>
-        <p class="muted">For your security, this device will not save your login. Please log out when using a shared device.</p>
+        <p class="muted">Your login stays active as you navigate and refresh this page. Please log out when using a shared device.</p>
       {% endif %}
       <button class="btn btn-primary full">{{ 'Create account' if mode=='register' else 'Log in' }}</button>
     </form>
