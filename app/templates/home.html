@@ -1,10 +1,24 @@
 {% extends "base.html" %}{% block title %}Sari-Sari Tech | Student Marketplace{% endblock %}
 {% block content %}
 <nav class="category-shortcut-strip" aria-label="Shop by category">
+ <svg class="category-icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="category-uniform" viewBox="0 0 64 64"><path d="M22 12 13 17 7 31l10 5 4-7v23h22V29l4 7 10-5-6-14-9-5-5 6h-10z"/><path d="M26 12c1 5 11 5 12 0M25 29h14"/></symbol>
+  <symbol id="category-pathfit" viewBox="0 0 64 64"><path d="M22 12 13 17 7 31l10 5 4-7v23h22V29l4 7 10-5-6-14-9-5-5 6h-10z"/><path d="M26 12c1 5 11 5 12 0M23 39h18M27 45h10"/></symbol>
+  <symbol id="category-nstp" viewBox="0 0 64 64"><path d="M22 12 13 17 7 31l10 5 4-7v23h22V29l4 7 10-5-6-14-9-5-5 6h-10z"/><path d="M26 12c1 5 11 5 12 0M24 31h16v10H24zM28 34h8"/></symbol>
+  <symbol id="category-preloved" viewBox="0 0 64 64"><path d="M32 10c-5 0-8 3-8 7 0 3 2 5 5 5l3-2 3 2c3 0 5-2 5-5 0-4-3-7-8-7z"/><path d="M32 22v5M13 29h38M18 29l3 25h22l3-25"/></symbol>
+  <symbol id="category-food" viewBox="0 0 64 64"><path d="M10 31h44c-2 14-10 21-22 21S12 45 10 31z"/><path d="M16 25c2-5 6-7 10-5 3-7 11-7 14 0 4-2 8 0 9 5M22 56h20M32 10V6"/></symbol>
+  <symbol id="category-acso" viewBox="0 0 64 64"><path d="m32 7 7 14 15 2-11 11 3 16-14-7-14 7 3-16L10 23l15-2z"/><circle cx="32" cy="29" r="6"/><path d="m23 46-3 11 12-6 12 6-3-11"/></symbol>
+  <symbol id="category-handmade" viewBox="0 0 64 64"><path d="M18 22c0-7 6-12 14-12s14 5 14 12v20c0 7-6 12-14 12s-14-5-14-12z"/><path d="M18 27c8 0 8 10 16 10s8-10 12-10M18 39c8 0 8-10 16-10s8 10 12 10M26 11l12 42"/></symbol>
+  <symbol id="category-supplies" viewBox="0 0 64 64"><path d="m16 46 4 8 8-4 22-22-8-8z"/><path d="m42 20 8 8M16 46l8 8M12 54h40"/></symbol>
+  <symbol id="category-gadgets" viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="31" rx="3"/><path d="M6 51h52l-4-8H10zM25 51h14M24 20h16M24 27h10"/><rect x="43" y="31" width="12" height="22" rx="2"/></symbol>
+  <symbol id="category-books" viewBox="0 0 64 64"><path d="M9 15c9-4 17-2 23 3v36c-6-5-14-7-23-3zM55 15c-9-4-17-2-23 3v36c6-5 14-7 23-3z"/><path d="M16 24c5-1 9 0 12 2M16 32c5-1 9 0 12 2M48 24c-5-1-9 0-12 2M48 32c-5-1-9 0-12 2"/></symbol>
+  <symbol id="category-accessories" viewBox="0 0 64 64"><path d="M16 13c0 18 5 29 16 29s16-11 16-29"/><path d="M16 13h-5M48 13h5"/><path d="m32 37 7 8-7 10-7-10z"/><circle cx="32" cy="45" r="2"/></symbol>
+  <symbol id="category-others" viewBox="0 0 64 64"><path d="m8 21 24-12 24 12-24 12zM8 21v27l24 12 24-12V21M32 33v27"/><path d="m20 15 24 12M44 15 20 27"/></symbol>
+ </svg>
  <div class="category-shortcut-list">
  {% for category in categories %}
  <a class="category-shortcut" href="{{ url_for('main.marketplace', category=category.id) }}">
-  <span class="category-shortcut-icon category-artwork" aria-hidden="true" style="background-position: {{ {'TUP Uniforms':'0% 0%','PATHFIT Uniforms':'33.333% 0%','NSTP Uniforms':'66.667% 0%','Secondhand Wearables':'100% 0%','Food':'0% 50%','ACSO Merchandise':'33.333% 50%','Handcrafted Items':'66.667% 50%','School Supplies':'100% 50%','Electronics and Gadgets':'0% 100%','Books and Learning Materials':'33.333% 100%','Accessories':'66.667% 100%','Others':'100% 100%'}.get(category.name, '100% 100%') }}"></span>
+  <span class="category-shortcut-icon" aria-hidden="true"><svg class="category-icon-vector" viewBox="0 0 64 64" focusable="false"><use href="#{{ {'TUP Uniforms':'category-uniform','PATHFIT Uniforms':'category-pathfit','NSTP Uniforms':'category-nstp','Secondhand Wearables':'category-preloved','Food':'category-food','ACSO Merchandise':'category-acso','Handcrafted Items':'category-handmade','School Supplies':'category-supplies','Electronics and Gadgets':'category-gadgets','Books and Learning Materials':'category-books','Accessories':'category-accessories','Others':'category-others'}.get(category.name, 'category-others') }}"/></svg></span>
   <span class="category-shortcut-name">{{ {'TUP Uniforms':'TUP Uniform','PATHFIT Uniforms':'PATHFIT','NSTP Uniforms':'NSTP','Secondhand Wearables':'Pre-loved','Food':'Food','ACSO Merchandise':'ACSO','Handcrafted Items':'Handmade','School Supplies':'Supplies','Electronics and Gadgets':'Gadgets','Books and Learning Materials':'Books','Accessories':'Accessories','Others':'Others'}.get(category.name, category.name) }}</span>
  </a>
  {% endfor %}
