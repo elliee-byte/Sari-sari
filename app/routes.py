@@ -2,7 +2,6 @@ import os, uuid, re, secrets
 from datetime import datetime, timedelta
 from functools import wraps
 from sqlalchemy import update, case, or_
-from sqlalchemy.exc import IntegrityError
 from pathlib import Path
 from urllib.parse import urlparse
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
@@ -244,10 +243,10 @@ def register():
         try:
             db.session.add(user)
             db.session.commit()
-        except IntegrityError:
+        except Exception:
             db.session.rollback()
-            current_app.logger.exception("Registration failed because a unique account field already exists")
-            flash("An account with those details is already registered.", "error")
+            current_app.logger.exception("Could not save new account")
+            flash("We could not create your account. Please check your details and try again.", "error")
             return render_template("auth.html", mode="register", values=values, errors=errors)
         try:
             send_verification_code(user)
