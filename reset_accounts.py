@@ -41,6 +41,7 @@ def main():
     print("- Every favorite")
     print("- Every order")
     print("- Every shopping-bag/cart item")
+    print("- Any pending email login-verification codes")
     print("- Uploaded profile photos and listing photos referenced by those records")
     print("Shared product categories will be kept.")
     if input('\nType RESET to continue: ').strip() != "RESET":
@@ -61,7 +62,7 @@ def main():
         # Child rows are removed before their parent rows to satisfy SQLite foreign keys.
         deleted = {}
         with db.engine.begin() as connection:
-            for table in ("order", "cart_item", "favorite", "listing_image", "listing", "user"):
+            for table in ("login_verification", "order", "cart_item", "favorite", "listing_image", "listing", "user"):
                 result = connection.exec_driver_sql(f'DELETE FROM "{table}"')
                 deleted[table] = result.rowcount
 
