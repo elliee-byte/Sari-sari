@@ -51,7 +51,8 @@ The database is created automatically on first run.
 - This is the first development milestone, not the complete production platform.
 - Registration accepts only @tup.edu.ph and @gmail.com addresses. Accounts can log in immediately after registration. Student eligibility status remains a separate workflow.
 - Do not use real student information for public demonstrations yet.
-- The default secret key is for local development only. Set a strong `SECRET_KEY` in `.env` before deployment.
+- The default secret key is for local development only. Set a strong, private `SECRET_KEY` in `.env` before deployment. Never commit `.env` to GitHub.
+- Logout is a POST action protected by CSRF. Uploaded images are checked by actual image format, file extension, dimensions, and request-size limits.
 - Images are stored locally in `uploads/`. A hosted deployment will need persistent storage.
 - Payment, delivery, and in-app messaging are intentionally not included. Buyers and sellers arrange transactions independently.
 - Admin moderation, reports, announcements, notification center, saved searches, and password reset are planned for later milestones.
