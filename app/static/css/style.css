@@ -110,3 +110,9 @@ body[data-theme="contrast"]{--red:#b00020;--red-dark:#790014;--ink:#000;--muted:
 body[data-theme="contrast"] .site-header,body[data-theme="contrast"] .product-card,body[data-theme="contrast"] .product-info,body[data-theme="contrast"] .category-tile,body[data-theme="contrast"] .filters,body[data-theme="contrast"] .form-section{background:#fff;border:2px solid #000;color:#000}
 body[data-theme="contrast"] a,body[data-theme="contrast"] .category-tile b{color:#000;text-decoration:underline}
 @media(max-width:760px){.bag-layout{grid-template-columns:1fr}.bag-summary{position:static}.bag-item{flex-wrap:wrap}.bag-item-actions{width:100%;display:flex;justify-content:space-between;align-items:center}.how-heading{align-items:flex-start;flex-direction:column}.how-steps{align-items:flex-start;flex-direction:column}.step-arrow{transform:rotate(90deg);font-size:26px;margin-left:15px}.how-step{max-width:none}.theme-bar{justify-content:flex-start}}
+
+/* POST logout control styled to match the account menu links */
+.logout-form{margin:0}
+.account-menu .logout-link{display:flex;align-items:center;gap:11px;width:100%;padding:10px 11px;border:0;border-radius:9px;background:transparent;text-align:left;font:inherit;font-size:12px;font-weight:600;color:#b42332;cursor:pointer}
+.account-menu .logout-link:hover{background:#fff0f1}
+.account-menu .logout-link .menu-icon{width:18px;text-align:center;color:#b42332;font-size:17px;line-height:1}
