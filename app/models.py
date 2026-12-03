@@ -17,8 +17,15 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(20), default="student", nullable=False)
     eligibility_status = db.Column(db.String(20), default="pending", nullable=False)
     account_status = db.Column(db.String(20), default="active", nullable=False)
-    # New registrations must verify their TUP email before logging in.
+    # Student IDs are private and displayed only in the admin user-management page.
+    student_id = db.Column(db.String(20), unique=True, nullable=True, index=True)
     is_verified = db.Column(db.Boolean, default=False, nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
+    is_admin = db.Column(db.Boolean, default=False, nullable=False)
+    verification_code_hash = db.Column(db.String(255))
+    verification_code_expires_at = db.Column(db.DateTime)
+    verification_attempts = db.Column(db.Integer, default=0, nullable=False)
+    verification_last_sent_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
     listings = db.relationship("Listing", backref="seller", lazy=True)
@@ -32,7 +39,11 @@ class User(UserMixin, db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    user = db.session.get(User, int(user_id))
+    # Reject stale sessions immediately after an admin disables an account.
+    if user and (not user.is_active or user.account_status != "active"):
+        return None
+    return user
 
 class Category(db.Model):
     id = db.Column(db.Integer, primary_key=True)

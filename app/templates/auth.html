@@ -18,33 +18,32 @@
           <input name="full_name" required maxlength="120" value="{{ values.get('full_name', '') }}" class="{{ 'auth-input-error' if errors.get('full_name') else '' }}">
           {% if errors.get('full_name') %}<span class="auth-field-error">{{ errors.get('full_name') }}</span>{% endif %}
         </label>
-
         <label>Username *
           <input name="username" required maxlength="40" value="{{ values.get('username', '') }}" class="{{ 'auth-input-error' if errors.get('username') else '' }}">
           {% if errors.get('username') %}<span class="auth-field-error">{{ errors.get('username') }}</span>{% endif %}
         </label>
-
-        <label>Email address *
-          <input type="email" name="email" required value="{{ values.get('email', '') }}" class="{{ 'auth-input-error' if errors.get('email') else '' }}">
+        <label>Gmail address *
+          <input type="email" name="email" required value="{{ values.get('email', '') }}" placeholder="yourname@gmail.com" class="{{ 'auth-input-error' if errors.get('email') else '' }}">
           {% if errors.get('email') %}<span class="auth-field-error">{{ errors.get('email') }}</span>{% endif %}
         </label>
-
+        <label>TUP student ID *
+          <input name="student_id" required maxlength="20" value="{{ values.get('student_id', '') }}" placeholder="TUPM-26-1234" class="{{ 'auth-input-error' if errors.get('student_id') else '' }}">
+          <small>Format: TUPM-YY-NNNN</small>
+          {% if errors.get('student_id') %}<span class="auth-field-error">{{ errors.get('student_id') }}</span>{% endif %}
+        </label>
         <label>Password *
           <input type="password" name="password" minlength="8" required class="{{ 'auth-input-error' if errors.get('password') else '' }}">
           <small>At least 8 characters. Passwords are not saved if validation fails.</small>
           {% if errors.get('password') %}<span class="auth-field-error">{{ errors.get('password') }}</span>{% endif %}
         </label>
-
         <label>Confirm password *
           <input type="password" name="confirm_password" minlength="8" required class="{{ 'auth-input-error' if errors.get('confirm_password') else '' }}">
           {% if errors.get('confirm_password') %}<span class="auth-field-error">{{ errors.get('confirm_password') }}</span>{% endif %}
         </label>
-
         <label>Program / department
           <input name="program" value="{{ values.get('program', '') }}" class="{{ 'auth-input-error' if errors.get('program') else '' }}">
           {% if errors.get('program') %}<span class="auth-field-error">{{ errors.get('program') }}</span>{% endif %}
         </label>
-
         <label>Year level
           <select name="year_level" class="{{ 'auth-input-error' if errors.get('year_level') else '' }}">
             <option value="" {{ 'selected' if not values.get('year_level') else '' }}>Select year level</option>
@@ -65,8 +64,8 @@
     {% if mode == "login" %}
       <form method="post" action="{{ url_for('main.resend_verification') }}" class="resend-verification-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>TUP email for verification link<input type="email" name="email" required placeholder="name@tup.edu.ph"></label>
-        <button class="btn btn-outline full" type="submit">Resend verification email</button>
+        <label>Gmail address for verification code<input type="email" name="email" required placeholder="yourname@gmail.com"></label>
+        <button class="btn btn-outline full" type="submit">Resend verification code</button>
       </form>
     {% endif %}
 

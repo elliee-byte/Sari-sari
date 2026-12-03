@@ -58,10 +58,20 @@ def create_app():
             "bio": "ALTER TABLE user ADD COLUMN bio TEXT",
             "facebook_url": "ALTER TABLE user ADD COLUMN facebook_url VARCHAR(500)",
             "profile_photo": "ALTER TABLE user ADD COLUMN profile_photo VARCHAR(255)",
+            "student_id": "ALTER TABLE user ADD COLUMN student_id VARCHAR(20)",
+            "is_active": "ALTER TABLE user ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1",
+            "is_admin": "ALTER TABLE user ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0",
+            "verification_code_hash": "ALTER TABLE user ADD COLUMN verification_code_hash VARCHAR(255)",
+            "verification_code_expires_at": "ALTER TABLE user ADD COLUMN verification_code_expires_at DATETIME",
+            "verification_attempts": "ALTER TABLE user ADD COLUMN verification_attempts INTEGER NOT NULL DEFAULT 0",
+            "verification_last_sent_at": "ALTER TABLE user ADD COLUMN verification_last_sent_at DATETIME",
         }
         for column_name, statement in existing_user_columns.items():
             if column_name not in user_columns:
                 db.session.execute(text(statement))
+        # Give existing users unique private legacy markers; new signups require a TUPM ID.
+        db.session.execute(text("UPDATE user SET student_id = 'LEGACY-' || id WHERE student_id IS NULL"))
+        db.session.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_user_student_id ON user (student_id)"))
         # Preserve access for accounts created before email verification was introduced.
         if "is_verified" not in user_columns:
             db.session.execute(text("ALTER TABLE user ADD COLUMN is_verified BOOLEAN NOT NULL DEFAULT 1"))

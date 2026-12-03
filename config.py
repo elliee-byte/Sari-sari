@@ -1,7 +1,9 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
 class Config:
     # Set a long, fixed SECRET_KEY in your hosting environment. Do not generate it at startup.
@@ -19,7 +21,7 @@ class Config:
     MAX_CONTENT_LENGTH = 8 * 1024 * 1024
 
     # SMTP settings for Flask-Mail. Store these as environment variables, never in Git.
-    MAIL_SERVER = os.getenv("MAIL_SERVER", "smtp-relay.brevo.com")
+    MAIL_SERVER = os.getenv("MAIL_SERVER", "smtp.gmail.com")
     MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
     MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"
     MAIL_USE_SSL = os.getenv("MAIL_USE_SSL", "false").lower() == "true"

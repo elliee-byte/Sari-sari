@@ -1,4 +1,6 @@
-import os, uuid
+import os, uuid, re, secrets
+from datetime import datetime, timedelta
+from functools import wraps
 from sqlalchemy import update, case
 from pathlib import Path
 from urllib.parse import urlparse
@@ -7,6 +9,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 from flask_mail import Message
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
 from PIL import Image
 from .extensions import db, mail, limiter
 from .models import User, Category, Listing, ListingImage, Favorite, Order, CartItem
@@ -169,25 +172,19 @@ def update_order_status(order_id):
     flash("Order status updated.", "success")
     return redirect(url_for("main.my_sales"))
 
-def verification_serializer():
-    """Create a signed serializer using the app's stable SECRET_KEY."""
-    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="tup-email-verification")
-
-
-def send_verification_email(user):
-    token = verification_serializer().dumps({"user_id": user.id})
-    verify_url = url_for("main.verify_email", token=token, _external=True)
-    message = Message(
-        subject="Verify your Sari-Sari Tech account",
+def send_verification_code(user):
+    """Email a hashed, short-lived six-digit verification code."""
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    user.verification_code_hash = generate_password_hash(code)
+    user.verification_code_expires_at = datetime.utcnow() + timedelta(minutes=10)
+    user.verification_attempts = 0
+    user.verification_last_sent_at = datetime.utcnow()
+    db.session.commit()
+    mail.send(Message(
+        subject="Your Sari-Sari Tech verification code",
         recipients=[user.email],
-        body=(
-            f"Hello {user.full_name},\n\n"
-            "Please verify your TUP student email by opening this link:\n"
-            f"{verify_url}\n\n"
-            "This link expires in 24 hours. If you did not create this account, you can ignore this email."
-        ),
-    )
-    mail.send(message)
+        body=f"Hello {user.full_name},\n\nYour verification code is {code}. It expires in 10 minutes. You have five attempts.\n\nIf you did not register, ignore this email."
+    ))
 
 
 @main.route("/register", methods=["GET", "POST"])
@@ -195,133 +192,115 @@ def send_verification_email(user):
 def register():
     if current_user.is_authenticated:
         return redirect(url_for("main.home"))
-
-    # Keep valid entries when validation fails; never keep passwords.
-    values = {
-        "full_name": "",
-        "username": "",
-        "email": "",
-        "program": "",
-        "year_level": "",
-    }
+    values = {"full_name": "", "username": "", "email": "", "student_id": "", "program": "", "year_level": ""}
     errors = {}
-
     if request.method == "POST":
         values = {
             "full_name": request.form.get("full_name", "").strip(),
             "username": request.form.get("username", "").strip(),
             "email": request.form.get("email", "").strip().lower(),
+            "student_id": request.form.get("student_id", "").strip().upper(),
             "program": request.form.get("program", "").strip(),
             "year_level": request.form.get("year_level", "").strip(),
         }
         password = request.form.get("password", "")
-        confirm_password = request.form.get("confirm_password", "")
-
-        # Validate each field independently.
-        if not values["full_name"]:
-            errors["full_name"] = "Please enter your full name."
-        elif len(values["full_name"]) > 120:
-            errors["full_name"] = "Your full name must be 120 characters or fewer."
-
-        if not values["username"]:
-            errors["username"] = "Please choose a username."
-        elif len(values["username"]) > 40:
-            errors["username"] = "Your username must be 40 characters or fewer."
+        confirm = request.form.get("confirm_password", "")
+        if not values["full_name"] or len(values["full_name"]) > 120:
+            errors["full_name"] = "Enter a full name of 120 characters or fewer."
+        if not values["username"] or len(values["username"]) > 40:
+            errors["username"] = "Enter a username of 40 characters or fewer."
         elif User.query.filter_by(username=values["username"]).first():
             errors["username"] = "That username is already taken."
-
-        email = values["email"]
-        if not email:
-            errors["email"] = "Please enter your email address."
-        elif len(email) > 120 or email.count("@") != 1 or not email.endswith("@tup.edu.ph") or not email.split("@", 1)[0]:
-            errors["email"] = "Please use your TUP email (@tup.edu.ph)."
-        elif User.query.filter_by(email=email).first():
-            errors["email"] = "That email address is already registered."
-
+        if not re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", values["email"]) or len(values["email"]) > 120:
+            errors["email"] = "Enter a valid Gmail address ending in @gmail.com."
+        elif User.query.filter_by(email=values["email"]).first():
+            errors["email"] = "That Gmail address is already registered."
+        if not re.fullmatch(r"TUPM-\d{2}-\d{4}", values["student_id"]):
+            errors["student_id"] = "Use TUPM-YY-NNNN (example: TUPM-26-1234)."
+        elif User.query.filter_by(student_id=values["student_id"]).first():
+            errors["student_id"] = "That student ID is already registered."
         if len(values["program"]) > 100:
             errors["program"] = "Program / department must be 100 characters or fewer."
-
         if len(values["year_level"]) > 30:
             errors["year_level"] = "Please choose a valid year level."
-
-        if not password:
-            errors["password"] = "Please enter a password. You will need to retype it."
-        elif len(password) < 8:
+        if len(password) < 8:
             errors["password"] = "Password must be at least 8 characters. Please retype it."
-
-        if not confirm_password:
-            errors["confirm_password"] = "Please confirm your password. You will need to retype it."
-        elif password != confirm_password:
-            errors["confirm_password"] = "Passwords do not match. Please retype both password fields."
-
-        # Clear only fields that failed validation.
+        if not confirm or confirm != password:
+            errors["confirm_password"] = "Passwords do not match. Please retype both fields."
         for field in errors:
             if field in values:
                 values[field] = ""
-
         if errors:
             return render_template("auth.html", mode="register", values=values, errors=errors)
-
         user = User(
-            full_name=values["full_name"],
-            username=values["username"],
-            email=values["email"],
-            program=values["program"],
-            year_level=values["year_level"],
-            eligibility_status="pending",
-            is_verified=False
+            full_name=values["full_name"], username=values["username"],
+            email=values["email"], student_id=values["student_id"],
+            program=values["program"], year_level=values["year_level"],
+            eligibility_status="pending", is_verified=False, is_active=True, is_admin=False
         )
         user.set_password(password)
         db.session.add(user)
         db.session.commit()
-
         try:
-            send_verification_email(user)
-            flash("Account created! Check your TUP inbox for the verification link. It expires in 24 hours.", "success")
+            send_verification_code(user)
+            flash("Account created! A six-digit code was sent to your Gmail. It expires in 10 minutes.", "success")
         except Exception:
-            current_app.logger.exception("Could not send the verification email")
-            flash("Your account was created, but the email could not be sent. Use Resend verification email below.", "error")
-        return redirect(url_for("main.login"))
-
+            current_app.logger.exception("Could not send Gmail verification code")
+            flash("Your account was created, but the code could not be sent. Use Resend verification code.", "error")
+        return redirect(url_for("main.verify", email=user.email))
     return render_template("auth.html", mode="register", values=values, errors=errors)
 
 
-@main.route("/verify/<token>")
-def verify_email(token):
-    try:
-        data = verification_serializer().loads(token, max_age=24 * 60 * 60)
-        user = db.session.get(User, data.get("user_id"))
-    except SignatureExpired:
-        flash("This verification link has expired. Please request a new one.", "error")
-        return redirect(url_for("main.login"))
-    except (BadSignature, TypeError, AttributeError):
-        flash("This verification link is invalid. Please request a new one.", "error")
-        return redirect(url_for("main.login"))
-
-    if not user:
-        flash("This verification link is invalid. Please register again or contact support.", "error")
-    elif user.is_verified:
-        flash("Your email is already verified. You can log in.", "success")
-    else:
-        user.is_verified = True
-        db.session.commit()
-        flash("Your TUP email has been verified. You can now log in.", "success")
-    return redirect(url_for("main.login"))
+@main.route("/verify", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
+def verify():
+    if current_user.is_authenticated:
+        return redirect(url_for("main.home"))
+    email = request.args.get("email", "").strip().lower()
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        code = request.form.get("code", "").strip()
+        user = User.query.filter_by(email=email).first()
+        if not user:
+            flash("We could not find an account for that Gmail address.", "error")
+        elif user.is_verified:
+            flash("This Gmail address is already verified. Please log in.", "success")
+            return redirect(url_for("main.login"))
+        elif user.verification_attempts >= 5:
+            flash("You have used all five attempts. Request a new code.", "error")
+        elif not user.verification_code_hash or not user.verification_code_expires_at or user.verification_code_expires_at < datetime.utcnow():
+            flash("Your code has expired. Request a new code.", "error")
+        else:
+            user.verification_attempts += 1
+            if check_password_hash(user.verification_code_hash, code):
+                user.is_verified = True
+                user.verification_code_hash = None
+                user.verification_code_expires_at = None
+                user.verification_attempts = 0
+                db.session.commit()
+                flash("Gmail verified successfully! You can now log in.", "success")
+                return redirect(url_for("main.login"))
+            db.session.commit()
+            flash("Incorrect verification code. Please try again.", "error")
+    return render_template("verify.html", email=email)
 
 
 @main.route("/resend-verification", methods=["POST"])
 @limiter.limit("5 per minute")
 def resend_verification():
     email = request.form.get("email", "").strip().lower()
-    if email.endswith("@tup.edu.ph"):
-        user = User.query.filter_by(email=email).first()
-        if user and not user.is_verified:
-            try:
-                send_verification_email(user)
-            except Exception:
-                current_app.logger.exception("Could not resend the verification email")
-    flash("If an unverified account exists for that TUP email, a new verification link has been sent.", "info")
-    return redirect(url_for("main.login"))
+    user = User.query.filter_by(email=email).first()
+    if user and not user.is_verified:
+        now = datetime.utcnow()
+        if user.verification_last_sent_at and now - user.verification_last_sent_at < timedelta(seconds=60):
+            flash("Please wait 60 seconds before requesting another code.", "error")
+            return redirect(url_for("main.verify", email=email))
+        try:
+            send_verification_code(user)
+        except Exception:
+            current_app.logger.exception("Could not resend Gmail verification code")
+    flash("If an unverified account exists for that Gmail address, a new code will be sent.", "info")
+    return redirect(url_for("main.verify", email=email))
 
 
 @main.route("/login", methods=["GET", "POST"])
@@ -334,16 +313,19 @@ def login():
         password = request.form.get("password", "")
         user = User.query.filter(db.or_(User.username == identity, User.email == identity.lower())).first()
         if user and user.check_password(password):
-            if not user.is_verified:
-                flash("Please verify your TUP email before logging in. Check your inbox or resend the verification email below.", "error")
+            if not user.is_active or user.account_status != "active":
+                flash("Your account has been disabled.", "error")
                 return redirect(url_for("main.login"))
-            if user.account_status == "active":
-                session.clear()
-                login_user(user, remember=False, fresh=True)
-                flash("Welcome back!", "success")
-                return redirect(request.args.get("next") or url_for("main.home"))
-        flash("Invalid login details or inactive account.", "error")
+            if not user.is_verified:
+                flash("Please verify your Gmail address before logging in.", "error")
+                return redirect(url_for("main.verify", email=user.email))
+            session.clear()
+            login_user(user, remember=False, fresh=True)
+            flash("Welcome back!", "success")
+            return redirect(request.args.get("next") or url_for("main.home"))
+        flash("Invalid login details.", "error")
     return render_template("auth.html", mode="login")
+
 
 @main.route("/logout")
 @login_required
@@ -418,6 +400,9 @@ def public_profile(username):
 @main.route("/sell", methods=["GET", "POST"])
 @login_required
 def sell():
+    if not current_user.is_active or not current_user.is_verified:
+        flash("Verify your Gmail and make sure your account is active before posting listings.", "error")
+        return redirect(url_for("main.home"))
     if request.method == "POST":
         try:
             title = request.form.get("title", "").strip()
@@ -489,6 +474,9 @@ def delete_listing(listing_id):
 @main.route("/listing/<int:listing_id>/favorite", methods=["POST"])
 @login_required
 def toggle_favorite(listing_id):
+    if not current_user.is_active or not current_user.is_verified:
+        flash("Verify your Gmail and make sure your account is active before saving favorites.", "error")
+        return redirect(url_for("main.login"))
     listing = db.get_or_404(Listing, listing_id)
     if listing.seller_id == current_user.id:
         flash("You cannot favorite your own listing.", "error")
@@ -601,3 +589,43 @@ def checkout_bag():
         db.session.rollback()
         flash(str(exc), "error")
         return redirect(url_for("main.shopping_bag"))
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_admin:
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@main.route("/admin/users", methods=["GET"])
+@login_required
+@admin_required
+def admin_users():
+    search = request.args.get("q", "").strip()
+    query = User.query
+    if search:
+        pattern = f"%{search}%"
+        query = query.filter(db.or_(User.full_name.ilike(pattern), User.email.ilike(pattern), User.student_id.ilike(pattern)))
+    users = query.order_by(User.created_at.desc()).all()
+    return render_template("admin_users.html", users=users, search=search)
+
+
+@main.route("/admin/users/<int:user_id>/toggle", methods=["POST"])
+@login_required
+@admin_required
+def admin_toggle_user(user_id):
+    user = db.get_or_404(User, user_id)
+    action = request.form.get("action")
+    if action not in {"enable", "disable"}:
+        abort(400)
+    if user.id == current_user.id and action == "disable":
+        flash("You cannot disable your own admin account.", "error")
+        return redirect(url_for("main.admin_users"))
+    user.is_active = action == "enable"
+    user.account_status = "active" if user.is_active else "disabled"
+    db.session.commit()
+    flash(f"Account for {user.full_name} has been {'enabled' if user.is_active else 'disabled'}.", "success")
+    return redirect(url_for("main.admin_users"))
