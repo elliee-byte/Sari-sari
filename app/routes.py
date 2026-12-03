@@ -211,7 +211,7 @@ def register():
         if not values["username"] or len(values["username"]) > 40:
             errors["username"] = "Enter a username of 40 characters or fewer."
         elif User.query.filter_by(username=values["username"]).first():
-            errors["username"] = "That username is already taken."
+            errors["username"] = "That username is already registered."
         if not re.fullmatch(r"[A-Za-z0-9._%+-]+@gmail\.com", values["email"]) or len(values["email"]) > 120:
             errors["email"] = "Enter a valid Gmail address ending in @gmail.com."
         elif User.query.filter_by(email=values["email"]).first():
