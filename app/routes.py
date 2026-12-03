@@ -1,7 +1,7 @@
 import os, uuid, re, secrets
 from datetime import datetime, timedelta
 from functools import wraps
-from sqlalchemy import update, case
+from sqlalchemy import update, case, or_
 from pathlib import Path
 from urllib.parse import urlparse
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
@@ -68,7 +68,7 @@ def marketplace():
     if term:
         like = f"%{term}%"
         query = query.join(User).filter(
-            db.or_(Listing.title.ilike(like), Listing.description.ilike(like),
+            or_(Listing.title.ilike(like), Listing.description.ilike(like),
                    User.username.ilike(like), User.full_name.ilike(like))
         )
     if category_id:
@@ -311,7 +311,7 @@ def login():
     if request.method == "POST":
         identity = request.form.get("identity", "").strip()
         password = request.form.get("password", "")
-        user = User.query.filter(db.or_(User.username == identity, User.email == identity.lower())).first()
+        user = User.query.filter(or_(User.username == identity, User.email == identity.lower())).first()
         if user and user.check_password(password):
             if not user.is_active or user.account_status != "active":
                 flash("Your account has been disabled.", "error")
@@ -608,7 +608,7 @@ def admin_users():
     query = User.query
     if search:
         pattern = f"%{search}%"
-        query = query.filter(db.or_(User.full_name.ilike(pattern), User.email.ilike(pattern), User.student_id.ilike(pattern)))
+        query = query.filter(or_(User.full_name.ilike(pattern), User.email.ilike(pattern), User.student_id.ilike(pattern)))
     users = query.order_by(User.created_at.desc()).all()
     return render_template("admin_users.html", users=users, search=search)
 
