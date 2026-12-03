@@ -2,7 +2,7 @@ import os, uuid, re, math
 from functools import wraps
 from sqlalchemy import update, case, or_
 from pathlib import Path
-from urllib.parse import urlparse, urljoin
+from urllib.parse import urlparse
 from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, current_app, session
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.utils import secure_filename
@@ -23,9 +23,10 @@ def is_safe_redirect_target(target):
     """Allow only redirects that resolve back to this application's host."""
     if not target:
         return False
-    reference = urlparse(request.host_url)
-    candidate = urlparse(urljoin(request.host_url, target))
-    return candidate.scheme in {"http", "https"} and candidate.netloc == reference.netloc
+    candidate = urlparse(target)
+    # Accept only local absolute paths; this also avoids trusting the Host header.
+    return (target.startswith("/") and not target.startswith("//")
+            and not candidate.scheme and not candidate.netloc and "\\" not in target)
 
 
 def seed_categories():
