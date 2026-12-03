@@ -41,6 +41,7 @@ def save_images(files, max_files=5):
         raise ValueError(f"You can upload a maximum of {max_files} photo(s).")
 
     saved = []
+    created_paths = []
     upload_dir = Path(current_app.config["UPLOAD_FOLDER"])
     upload_dir.mkdir(parents=True, exist_ok=True)
     format_extensions = {"JPEG": {"jpg", "jpeg"}, "PNG": {"png"}, "WEBP": {"webp"}}
@@ -52,6 +53,7 @@ def save_images(files, max_files=5):
             filename = f"{uuid.uuid4().hex}.{ext}"
             path = upload_dir / filename
             file.save(path)
+            created_paths.append(path)
             with Image.open(path) as img:
                 image_format = img.format
                 width, height = img.size
@@ -64,12 +66,14 @@ def save_images(files, max_files=5):
                 raise ValueError("Images must be no larger than 40 megapixels.")
             saved.append(filename)
     except Image.DecompressionBombError as exc:
-        for filename in saved:
-            (upload_dir / filename).unlink(missing_ok=True)
+        for path in created_paths:
+            path.unlink(missing_ok=True)
         raise ValueError("One of the images is too large to process safely.") from exc
-    except Exception:
-        for filename in saved:
-            (upload_dir / filename).unlink(missing_ok=True)
+    except Exception as exc:
+        for path in created_paths:
+            path.unlink(missing_ok=True)
+        if isinstance(exc, (OSError, Image.DecompressionBombWarning)):
+            raise ValueError("One of the uploaded files could not be processed as an image.") from exc
         raise
     return saved
 
@@ -225,7 +229,7 @@ def register():
             errors["username"] = "Enter a username of 40 characters or fewer."
         elif User.query.filter_by(username=values["username"]).first():
             errors["username"] = "That username is already registered."
-        email_match = re.fullmatch(r"[A-Za-z0-9._%+-]+@(tup\\.edu\\.ph|gmail\\.com)", values["email"], re.IGNORECASE)
+        email_match = re.fullmatch(r"[A-Za-z0-9._%+-]+@(tup\.edu\.ph|gmail\.com)", values["email"], re.IGNORECASE)
         if not email_match or ".." in values["email"] or len(values["email"]) > 120:
             errors["email"] = "Use an email ending in @tup.edu.ph or @gmail.com."
         elif User.query.filter_by(email=values["email"]).first():
@@ -353,7 +357,15 @@ def profile():
             return redirect(url_for("main.profile"))
         except ValueError as exc:
             db.session.rollback()
+            for filename in locals().get("uploaded", []):
+                (Path(current_app.config["UPLOAD_FOLDER"]) / filename).unlink(missing_ok=True)
             flash(str(exc), "error")
+        except Exception:
+            db.session.rollback()
+            for filename in locals().get("uploaded", []):
+                (Path(current_app.config["UPLOAD_FOLDER"]) / filename).unlink(missing_ok=True)
+            current_app.logger.exception("Could not update profile")
+            flash("We could not update your profile. Please try again.", "error")
 
     return render_template("profile.html", profile_user=current_user, editable=True)
 
@@ -410,7 +422,16 @@ def sell():
             flash("Your listing has been published.", "success")
             return redirect(url_for("main.listing_detail", listing_id=listing.id))
         except ValueError as exc:
+            db.session.rollback()
+            for filename in locals().get("uploaded", []):
+                (Path(current_app.config["UPLOAD_FOLDER"]) / filename).unlink(missing_ok=True)
             flash(str(exc), "error")
+        except Exception:
+            db.session.rollback()
+            for filename in locals().get("uploaded", []):
+                (Path(current_app.config["UPLOAD_FOLDER"]) / filename).unlink(missing_ok=True)
+            current_app.logger.exception("Could not publish listing")
+            flash("We could not publish your listing. Please try again.", "error")
     return render_template("sell.html", categories=Category.query.filter_by(is_active=True).order_by(Category.name).all(), conditions=CONDITIONS)
 
 @main.route("/my-listings")
