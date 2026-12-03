@@ -12,6 +12,10 @@ A Flask + SQLite starter for an independent TUP Manila student marketplace.
 - Create, edit, and delete your own listings
 - Up to five product photos (local upload)
 - Favorites for logged-in users
+- Shopping bag with quantity checks and stock updates at checkout
+- Buyer order history and seller order management (pending orders can be confirmed or cancelled)
+- Editable student profiles and public seller profiles
+- Admin account enable/disable controls
 - Available / Reserved / Sold listing states
 - Sold listings are excluded from public marketplace results
 - SQLite database and automatic starter-category seeding
@@ -51,8 +55,9 @@ The database is created automatically on first run.
 - This is the first development milestone, not the complete production platform.
 - Registration accepts only @tup.edu.ph and @gmail.com addresses. Accounts can log in immediately after registration. Student eligibility status remains a separate workflow.
 - Do not use real student information for public demonstrations yet.
-- The default secret key is for local development only. Set a strong `SECRET_KEY` in `.env` before deployment.
-- Images are stored locally in `uploads/`. A hosted deployment will need persistent storage.
+- The default secret key is for local development only. Set a strong, private `SECRET_KEY` in `.env` before deployment. Never commit `.env` to GitHub.
+- Logout is a POST action protected by CSRF. Uploaded images are checked by actual image format, file extension, dimensions, and request-size limits.
+- Images are stored locally in `instance/uploads/`. A hosted deployment will need persistent storage.
 - Payment, delivery, and in-app messaging are intentionally not included. Buyers and sellers arrange transactions independently.
 - Admin moderation, reports, announcements, notification center, saved searches, and password reset are planned for later milestones.
 
@@ -70,7 +75,6 @@ sari_sari_tech/
 │   ├── templates/
 │   └── static/
 ├── instance/
-├── uploads/
 ├── config.py
 ├── requirements.txt
 ├── reset_accounts.py

@@ -58,6 +58,11 @@ def create_app():
             "facebook_url": "ALTER TABLE user ADD COLUMN facebook_url VARCHAR(500)",
             "profile_photo": "ALTER TABLE user ADD COLUMN profile_photo VARCHAR(255)",
             "student_id": "ALTER TABLE user ADD COLUMN student_id VARCHAR(20)",
+            "program": "ALTER TABLE user ADD COLUMN program VARCHAR(100)",
+            "year_level": "ALTER TABLE user ADD COLUMN year_level VARCHAR(30)",
+            "role": "ALTER TABLE user ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'student'",
+            "eligibility_status": "ALTER TABLE user ADD COLUMN eligibility_status VARCHAR(20) NOT NULL DEFAULT 'pending'",
+            "account_status": "ALTER TABLE user ADD COLUMN account_status VARCHAR(20) NOT NULL DEFAULT 'active'",
             "is_active": "ALTER TABLE user ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1",
             "is_admin": "ALTER TABLE user ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0",
         }
