@@ -39,7 +39,11 @@ class User(UserMixin, db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    user = db.session.get(User, int(user_id))
+    # Reject stale sessions immediately after an admin disables an account.
+    if user and (not user.is_active or user.account_status != "active"):
+        return None
+    return user
 
 class Category(db.Model):
     id = db.Column(db.Integer, primary_key=True)
