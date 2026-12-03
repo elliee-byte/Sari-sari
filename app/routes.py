@@ -1,4 +1,6 @@
-import uuid, re, math
+import uuid, re, math, secrets, hashlib, hmac, smtplib
+from datetime import datetime, timedelta
+from email.message import EmailMessage
 from functools import wraps
 from sqlalchemy import update, case, or_
 from pathlib import Path
@@ -7,7 +9,7 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from flask_login import login_user, logout_user, login_required, current_user
 from PIL import Image
 from .extensions import db, limiter
-from .models import User, Category, Listing, ListingImage, Favorite, Order, CartItem
+from .models import User, Category, Listing, ListingImage, Favorite, Order, CartItem, LoginVerification
 
 main = Blueprint("main", __name__)
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
@@ -274,27 +276,203 @@ def register():
     return render_template("auth.html", mode="register", values=values, errors=errors)
 
 
+def _login_code_digest(challenge_id, code):
+    secret = str(current_app.config["SECRET_KEY"]).encode("utf-8")
+    message = f"{challenge_id}:{code}".encode("utf-8")
+    return hmac.new(secret, message, hashlib.sha256).hexdigest()
+
+
+def _mask_email(address):
+    local, _, domain = address.partition("@")
+    if not domain:
+        return address
+    visible = local[:1] if local else ""
+    return f"{visible}{'*' * max(2, len(local) - 1)}@{domain}"
+
+
+def _send_login_code_email(recipient, code):
+    server = current_app.config.get("MAIL_SERVER")
+    username = current_app.config.get("MAIL_USERNAME")
+    password = current_app.config.get("MAIL_PASSWORD")
+    sender = current_app.config.get("MAIL_DEFAULT_SENDER") or username
+    if not all((server, username, password, sender)):
+        raise RuntimeError("Email delivery is not configured.")
+
+    message = EmailMessage()
+    message["Subject"] = "Your Sari-Sari Tech login code"
+    message["From"] = sender
+    message["To"] = recipient
+    message.set_content(
+        f"Your Sari-Sari Tech login code is {code}.\n\n"
+        f"It expires in {current_app.config['LOGIN_CODE_EXPIRY_MINUTES']} minutes. "
+        "Do not share this code with anyone. If you did not request it, you can ignore this email."
+    )
+
+    host = server
+    port = current_app.config["MAIL_PORT"]
+    timeout = current_app.config["MAIL_TIMEOUT"]
+    if current_app.config["MAIL_USE_SSL"]:
+        with smtplib.SMTP_SSL(host, port, timeout=timeout) as smtp:
+            smtp.login(username, password)
+            smtp.send_message(message)
+    else:
+        with smtplib.SMTP(host, port, timeout=timeout) as smtp:
+            smtp.ehlo()
+            if current_app.config["MAIL_USE_TLS"]:
+                smtp.starttls()
+                smtp.ehlo()
+            smtp.login(username, password)
+            smtp.send_message(message)
+
+
+def _start_login_verification(user):
+    now = datetime.utcnow()
+    latest = LoginVerification.query.filter_by(user_id=user.id).order_by(
+        LoginVerification.created_at.desc()
+    ).first()
+    cooldown = current_app.config["LOGIN_CODE_RESEND_SECONDS"]
+    if latest and (now - latest.created_at).total_seconds() < cooldown:
+        return latest, False, "A code was already sent recently. Check your inbox or wait before requesting another."
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    challenge_id = secrets.token_urlsafe(32)
+    LoginVerification.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    challenge = LoginVerification(
+        challenge_id=challenge_id,
+        user_id=user.id,
+        code_hash=_login_code_digest(challenge_id, code),
+        expires_at=now + timedelta(minutes=current_app.config["LOGIN_CODE_EXPIRY_MINUTES"]),
+        attempts=0,
+    )
+    db.session.add(challenge)
+    db.session.commit()
+    try:
+        _send_login_code_email(user.email, code)
+    except Exception:
+        db.session.delete(challenge)
+        db.session.commit()
+        current_app.logger.exception("Could not send login verification email")
+        return None, False, "We couldn't send the email. Please try again in a moment."
+    return challenge, True, f"Verification code sent to {_mask_email(user.email)}."
+
+
 @main.route("/login", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("main.home"))
+
     if request.method == "POST":
-        identity = request.form.get("identity", "").strip()
-        password = request.form.get("password", "")
-        user = User.query.filter(or_(User.username == identity, User.email == identity.lower())).first()
-        if not user or not user.check_password(password):
-            flash("Invalid login details.", "error")
-            return render_template("auth.html", mode="login")
-        if user.account_status != "active" or not user.is_active:
-            flash("Your account has been disabled.", "error")
-            return redirect(url_for("main.login"))
+        action = request.form.get("action", "send_code")
+
+        if action in {"send_code", "resend_code"}:
+            if action == "send_code":
+                identity = request.form.get("identity", "").strip()
+                password = request.form.get("password", "")
+                user = User.query.filter(
+                    or_(User.username == identity, User.email == identity.lower())
+                ).first()
+                if not user or not user.check_password(password):
+                    flash("Invalid login details.", "error")
+                    return render_template("auth.html", mode="login", step="credentials", identity=identity)
+                if user.account_status != "active" or not user.is_active:
+                    flash("Your account has been disabled.", "error")
+                    return redirect(url_for("main.login"))
+                next_url = request.args.get("next", "")
+                session.clear()
+                session["login_next"] = next_url if is_safe_redirect_target(next_url) else ""
+            else:
+                challenge_id = session.get("login_challenge_id")
+                existing = LoginVerification.query.filter_by(challenge_id=challenge_id).first() if challenge_id else None
+                if not existing:
+                    session.pop("login_challenge_id", None)
+                    flash("Your verification session expired. Please enter your login details again.", "error")
+                    return render_template("auth.html", mode="login", step="credentials")
+                user = db.session.get(User, existing.user_id)
+                if not user or not user.is_active or user.account_status != "active":
+                    session.clear()
+                    flash("Your account is unavailable. Please log in again.", "error")
+                    return render_template("auth.html", mode="login", step="credentials")
+
+            challenge, sent, message = _start_login_verification(user)
+            if challenge:
+                session["login_challenge_id"] = challenge.challenge_id
+                session["login_email"] = _mask_email(user.email)
+            if sent:
+                flash(message, "success")
+            else:
+                flash(message, "error" if not challenge else "success")
+            return render_template(
+                "auth.html", mode="login", step="verify",
+                masked_email=session.get("login_email", _mask_email(user.email))
+            )
+
+        if action == "verify_code":
+            challenge_id = session.get("login_challenge_id")
+            challenge = LoginVerification.query.filter_by(challenge_id=challenge_id).first() if challenge_id else None
+            if not challenge:
+                session.clear()
+                flash("Your verification session expired. Please enter your login details again.", "error")
+                return render_template("auth.html", mode="login", step="credentials")
+
+            now = datetime.utcnow()
+            if challenge.expires_at <= now:
+                db.session.delete(challenge)
+                db.session.commit()
+                session.clear()
+                flash("That code has expired. Please enter your login details and request a new one.", "error")
+                return render_template("auth.html", mode="login", step="credentials")
+
+            if challenge.attempts >= 5:
+                db.session.delete(challenge)
+                db.session.commit()
+                session.clear()
+                flash("Too many incorrect attempts. Please start the login process again.", "error")
+                return render_template("auth.html", mode="login", step="credentials")
+
+            code = request.form.get("code", "").strip()
+            expected = challenge.code_hash
+            supplied = _login_code_digest(challenge.challenge_id, code) if re.fullmatch(r"\d{6}", code) else ""
+            if not supplied or not hmac.compare_digest(expected, supplied):
+                challenge.attempts += 1
+                db.session.commit()
+                remaining = max(0, 5 - challenge.attempts)
+                flash(f"Incorrect code. {remaining} attempt(s) remaining.", "error")
+                return render_template(
+                    "auth.html", mode="login", step="verify",
+                    masked_email=session.get("login_email", "")
+                )
+
+            user = db.session.get(User, challenge.user_id)
+            if not user or not user.is_active or user.account_status != "active":
+                db.session.delete(challenge)
+                db.session.commit()
+                session.clear()
+                flash("Your account is unavailable. Please contact the administrator.", "error")
+                return render_template("auth.html", mode="login", step="credentials")
+
+            next_url = session.get("login_next", "")
+            LoginVerification.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+            db.session.commit()
+            session.clear()
+            login_user(user, remember=False, fresh=True)
+            flash("Email verified. Welcome back!", "success")
+            return redirect(next_url if is_safe_redirect_target(next_url) else url_for("main.home"))
+
+        flash("Invalid login action. Please try again.", "error")
+        return render_template("auth.html", mode="login", step="credentials")
+
+    if session.get("login_challenge_id"):
+        challenge = LoginVerification.query.filter_by(
+            challenge_id=session["login_challenge_id"]
+        ).first()
+        if challenge and challenge.expires_at > datetime.utcnow():
+            return render_template(
+                "auth.html", mode="login", step="verify",
+                masked_email=session.get("login_email", "")
+            )
         session.clear()
-        login_user(user, remember=False, fresh=True)
-        flash("Welcome back!", "success")
-        next_url = request.args.get("next", "")
-        return redirect(next_url if is_safe_redirect_target(next_url) else url_for("main.home"))
-    return render_template("auth.html", mode="login")
+    return render_template("auth.html", mode="login", step="credentials")
 
 
 @main.route("/logout", methods=["POST"])
