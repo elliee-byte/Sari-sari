@@ -24,3 +24,15 @@ class Config:
     PERMANENT_SESSION_LIFETIME = 1800
     MAX_CONTENT_LENGTH = 8 * 1024 * 1024
 
+
+    # SMTP settings for one-time login verification emails. Keep credentials in .env.
+    MAIL_SERVER = os.getenv("MAIL_SERVER", "")
+    MAIL_PORT = int(os.getenv("MAIL_PORT", "587"))
+    MAIL_USE_TLS = os.getenv("MAIL_USE_TLS", "true").lower() == "true"
+    MAIL_USE_SSL = os.getenv("MAIL_USE_SSL", "false").lower() == "true"
+    MAIL_USERNAME = os.getenv("MAIL_USERNAME", "")
+    MAIL_PASSWORD = os.getenv("MAIL_PASSWORD", "")
+    MAIL_DEFAULT_SENDER = os.getenv("MAIL_DEFAULT_SENDER", "")
+    MAIL_TIMEOUT = int(os.getenv("MAIL_TIMEOUT", "10"))
+    LOGIN_CODE_EXPIRY_MINUTES = 10
+    LOGIN_CODE_RESEND_SECONDS = 60
