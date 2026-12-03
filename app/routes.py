@@ -192,7 +192,7 @@ def update_order_status(order_id):
     if order.listing.seller_id != current_user.id:
         abort(403)
     new_status = request.form.get("status")
-    if new_status not in {"Confirmed", "Cancelled", "Completed"} or order.status != "Pending":
+    if new_status not in {"Confirmed", "Cancelled"} or order.status != "Pending":
         flash("This order can no longer be changed.", "error")
         return redirect(url_for("main.my_sales"))
     result = db.session.execute(update(Order).where(Order.id == order.id, Order.status == "Pending").values(status=new_status))
@@ -450,6 +450,9 @@ def update_status(listing_id):
     status = request.form.get("status")
     if status not in STATUSES:
         abort(400)
+    if status == "Available" and listing.quantity < 1:
+        flash("Add available stock before marking this listing as Available.", "error")
+        return redirect(url_for("main.my_listings"))
     listing.status = status
     db.session.commit()
     flash("Listing status updated.", "success")
